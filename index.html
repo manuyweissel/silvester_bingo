@@ -6,62 +6,141 @@
 <meta name="robots" content="noindex">
 <title>Silvester-Bingo: Ideen sammeln</title>
 <style>
-  :root { --grund: #12403c; --papier: #fff8e7; --tinte: #1d2420; --stempel: #c9344a; }
-  * { box-sizing: border-box; }
+  /* Als Zahl registriert, damit sich die Masken weich animieren lassen. */
+  @property --auf { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+
+  :root {
+    --grund: #12403c; --papier: #fff8e7; --tinte: #1d2420; --stempel: #c9344a;
+    --weich: cubic-bezier(.2, .8, .2, 1); --feder: cubic-bezier(.2, 1.4, .4, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { overscroll-behavior: none; } /* Das Gummiband unten im Script übernimmt. */
   body {
-    margin: 0; min-height: 100vh; padding: 24px 16px; display: grid; place-items: center;
-    background: var(--grund); color: var(--tinte); font: 17px/1.5 system-ui, sans-serif;
+    margin: 0; min-height: 100vh; min-height: 100dvh; padding: 16px; display: grid; place-items: center;
+    background: var(--grund); color: var(--tinte); font: 17px/1.45 system-ui, sans-serif;
   }
-  main { width: 100%; max-width: 460px; background: var(--papier); border-radius: 6px; padding: 28px 24px; }
-  h1 { margin: 0 0 8px; font: 700 32px/1.1 Rockwell, "Roboto Slab", Georgia, serif; }
+  main {
+    width: 100%; max-width: 460px; background: var(--papier); border-radius: 8px; padding: 24px 20px;
+    transition: transform .55s var(--feder);
+  }
+  main.gezogen { transition: none; }
+  h1 { margin: 0 0 6px; font: 700 32px/1.1 Rockwell, "Roboto Slab", Georgia, serif; }
   p { margin: 0 0 20px; }
-  label { display: block; font-weight: 600; margin-bottom: 6px; }
-  select, textarea {
-    width: 100%; padding: 12px; margin-bottom: 20px; font: inherit; color: inherit;
-    background: #fff; border: 1.5px solid var(--tinte); border-radius: 4px;
+
+  /* Fokus: Der aktive Schritt steht im Licht, der andere tritt zurück. Beide bleiben bedienbar. */
+  .stufe { margin: 0 0 20px; padding: 0; border: 0; min-width: 0; outline: 0; transition: opacity .25s, filter .25s; }
+  form[data-stufe="1"] #stufe2, form[data-stufe="2"] #stufe1 { opacity: .5; filter: saturate(.4); }
+  legend, label.frage { display: block; padding: 0; margin-bottom: 8px; font-weight: 600; }
+
+  /* Große Ziele: Die ganze Kachel ist die Auswahl. */
+  .wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kachel { position: relative; display: block; }
+  .kachel input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .kachel span, #person {
+    display: grid; place-items: center; width: 100%; height: 100%; min-height: 64px; padding: 6px; text-align: center;
+    font: inherit; font-weight: 600; line-height: 1.2; color: inherit; overflow-wrap: anywhere; cursor: pointer;
+    background: #fff; border: 1.5px solid var(--tinte); border-radius: 8px;
+    transition: background-color .15s, color .15s, transform .2s var(--feder);
   }
-  textarea { margin-bottom: 4px; resize: vertical; }
-  .zaehler { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; margin-bottom: 16px; }
-  button {
-    width: 100%; padding: 14px; font: inherit; font-weight: 700; color: #fff;
-    background: var(--stempel); border: 0; border-radius: 4px; cursor: pointer;
+  .kachel input:checked + span, #person.gewaehlt { background: var(--grund); color: var(--papier); }
+  .kachel input:active + span, #person:active, #senden:active { transform: scale(.96); }
+  .kachel input:focus-visible + span, button:focus-visible, textarea:focus-visible { outline: 3px solid #2a7de1; outline-offset: 2px; }
+
+  /* Die Namen erscheinen erst, wenn man sie braucht, und werden per Maske aufgedeckt. */
+  .klappe {
+    --auf: 0%; display: grid; grid-template-rows: 0fr; visibility: hidden;
+    mask-image: linear-gradient(to bottom, #000 calc(var(--auf) - 30%), transparent var(--auf));
+    transition: grid-template-rows .3s var(--weich), --auf .3s var(--weich), visibility .3s;
   }
-  button:disabled { opacity: .55; cursor: wait; }
-  :focus-visible { outline: 3px solid #2a7de1; outline-offset: 2px; }
-  #meldung { margin: 16px 0 0; font-weight: 600; }
-  #meldung:empty { display: none; }
+  .klappe.offen { --auf: 130%; grid-template-rows: 1fr; visibility: visible; }
+  .klappe > div { min-height: 0; overflow: hidden; margin: 0 -5px; }
+  .namen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 5px 5px; }
+  .namen .kachel span { min-height: 48px; padding: 4px 2px; font-size: 15px; }
+  .namen p { grid-column: 1 / -1; margin: 12px 0; text-align: center; }
+
+  textarea {
+    display: block; width: 100%; padding: 14px; font: inherit; color: inherit; resize: none;
+    background: #fff; border: 1.5px solid var(--tinte); border-radius: 8px;
+  }
+  .zaehler { margin-top: 4px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+  #senden {
+    display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px;
+    font: inherit; font-size: 19px; font-weight: 700; color: #fff; background: var(--stempel);
+    border: 0; border-radius: 8px; cursor: pointer; touch-action: manipulation; transition: transform .2s var(--feder);
+  }
+  /* Symbole liegen übereinander und blenden mit Unschärfe ineinander. */
+  .symbole { display: grid; width: 26px; height: 26px; }
+  .symbole svg {
+    grid-area: 1 / 1; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4;
+    stroke-linecap: round; stroke-linejoin: round;
+    opacity: 0; filter: blur(7px); scale: .5; transition: opacity .25s, filter .25s, scale .25s;
+  }
+  #senden[data-zustand="bereit"] .bereit, #senden[data-zustand="sendet"] .sendet, #senden[data-zustand="fertig"] .fertig {
+    opacity: 1; filter: blur(0); scale: 1;
+  }
+  .sendet { animation: drehen .8s linear infinite; }
+  @keyframes drehen { to { rotate: 1turn; } }
+
+  #meldung { min-height: 2.9em; margin: 14px 0 0; font-weight: 600; }
   #meldung.fehler { color: #a3182c; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; }
+    .sendet { animation-duration: 3s; }
+  }
 </style>
 </head>
 <body>
-<main>
+<main id="blatt">
   <h1>Silvester-Bingo</h1>
-  <p>Was könnte an dem Abend passieren? Schick so viele Ideen, wie du willst. Es wird nicht gespeichert, von wem sie kommen.</p>
+  <p>Was könnte an dem Abend passieren? Es wird nicht gespeichert, von wem die Ideen kommen.</p>
 
-  <form id="formular" hidden>
-    <label for="ueber">Um wen geht es?</label>
-    <select id="ueber" required>
-      <option value="">Bitte wählen</option>
-      <option>Generell</option>
-    </select>
+  <form id="formular" data-stufe="1">
+    <fieldset class="stufe" id="stufe1" tabindex="-1">
+      <legend>Um wen geht es?</legend>
+      <div class="wahl">
+        <label class="kachel"><input type="radio" name="ueber" value="Generell" required><span>Generell</span></label>
+        <button type="button" id="person" aria-expanded="false" aria-controls="klappe">Eine Person</button>
+      </div>
+      <div class="klappe" id="klappe"><div><div class="namen" id="namen"><p>Namen laden …</p></div></div></div>
+    </fieldset>
 
-    <label for="text">Deine Idee</label>
-    <textarea id="text" rows="3" minlength="3" maxlength="80" required placeholder="z. B. schläft vor Mitternacht ein"></textarea>
-    <div class="zaehler" id="zaehler">0 / 80</div>
+    <div class="stufe" id="stufe2">
+      <label class="frage" for="text" id="frage">Was passiert an dem Abend?</label>
+      <textarea id="text" rows="3" minlength="3" maxlength="80" required enterkeyhint="send" placeholder="z. B. schläft vor Mitternacht ein"></textarea>
+      <div class="zaehler" id="zaehler">0 / 80</div>
+    </div>
 
-    <button id="senden">Idee abschicken</button>
+    <button id="senden" data-zustand="bereit">
+      <span class="symbole" aria-hidden="true">
+        <svg class="bereit" viewBox="0 0 24 24"><path d="M12 20V5M5 12l7-7 7 7"/></svg>
+        <svg class="sendet" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"/></svg>
+        <svg class="fertig" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg>
+      </span>
+      <span id="knopftext">Abschicken</span>
+    </button>
   </form>
 
-  <p id="meldung" role="status">Lädt …</p>
+  <p id="meldung" role="status"></p>
 </main>
 
 <script src="config.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const code = new URLSearchParams(location.hash.slice(1)).get('code') || '';
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
+  const formular = $('formular'), text = $('text'), senden = $('senden'), person = $('person');
 
-  function melde(text, istFehler = false) {
-    $('meldung').textContent = text;
+  function lies(schluessel) {
+    try { return JSON.parse(localStorage.getItem(schluessel)); } catch { return null; }
+  }
+  function merke(schluessel, wert) {
+    try { localStorage.setItem(schluessel, JSON.stringify(wert)); } catch { /* privater Modus: geht nur bis zum Neuladen */ }
+  }
+
+  function melde(inhalt, istFehler = false) {
+    $('meldung').textContent = inhalt;
     $('meldung').className = istFehler ? 'fehler' : '';
   }
 
@@ -70,41 +149,172 @@
     try {
       daten = await (await fetch(url, optionen)).json();
     } catch {
-      throw new Error('Keine Verbindung. Bitte versuch es gleich noch einmal.');
+      throw new Error('Keine Verbindung.');
     }
-    if (daten.fehler) throw new Error(daten.fehler);
+    if (daten.fehler) throw Object.assign(new Error(daten.fehler), { abgelehnt: true });
     return daten;
   }
 
-  const zaehle = () => { $('zaehler').textContent = $('text').value.length + ' / 80'; };
-  $('text').addEventListener('input', zaehle);
+  // ---------- Auswahl ----------
 
-  $('formular').addEventListener('submit', async e => {
-    e.preventDefault();
-    $('senden').disabled = true;
-    melde('Wird gesendet …');
-    try {
-      // Text-Body ohne eigenen Content-Type: Apps Script beantwortet keine CORS-Vorabfragen.
-      await rufe(API, { method: 'POST', body: JSON.stringify({ code, ueber: $('ueber').value, text: $('text').value }) });
-      $('formular').reset();
-      zaehle();
-      melde('Gespeichert, danke! Fällt dir noch etwas ein?');
-    } catch (fehler) {
-      melde(fehler.message, true);
-    }
-    $('senden').disabled = false;
+  const gewaehlt = () => new FormData(formular).get('ueber');
+
+  function klappe(offen) {
+    $('klappe').classList.toggle('offen', offen);
+    person.setAttribute('aria-expanded', offen);
+  }
+
+  function zeigeWahl() {
+    const wahl = gewaehlt();
+    const name = wahl && wahl !== 'Generell' ? wahl : '';
+    person.textContent = name || 'Eine Person';
+    person.classList.toggle('gewaehlt', !!name);
+    $('frage').textContent = name ? 'Was macht ' + name + ' an dem Abend?' : 'Was passiert an dem Abend?';
+    if (wahl === 'Generell') klappe(false);
+  }
+
+  let gezeigteNamen = '';
+  function zeigeNamen(namen) {
+    if (gezeigteNamen === JSON.stringify(namen)) return;
+    gezeigteNamen = JSON.stringify(namen);
+    $('namen').replaceChildren(...namen.map(name => {
+      const kachel = document.createElement('label');
+      kachel.className = 'kachel';
+      const feld = Object.assign(document.createElement('input'), { type: 'radio', name: 'ueber', value: name });
+      const schild = document.createElement('span');
+      schild.textContent = name;
+      kachel.append(feld, schild);
+      return kachel;
+    }));
+    zeigeWahl();
+  }
+
+  person.addEventListener('click', () => klappe(!$('klappe').classList.contains('offen')));
+  $('stufe1').addEventListener('change', zeigeWahl);
+  // Nach dem Antippen direkt weiter zum Text. Pfeiltasten (detail 0) sollen erst in Ruhe wählen dürfen.
+  $('stufe1').addEventListener('click', e => { if (e.target.type === 'radio' && e.detail) text.focus(); });
+
+  formular.addEventListener('focusin', e => {
+    if (e.target.closest('#stufe1')) formular.dataset.stufe = 1;
+    if (e.target === text) { formular.dataset.stufe = 2; klappe(false); }
   });
 
+  // ---------- Absenden ----------
+  // Apps Script braucht 1 bis 3 Sekunden. Deshalb wird das Formular sofort frei und die Idee geht im
+  // Hintergrund raus. "Gespeichert" steht trotzdem erst da, wenn das Sheet es bestätigt hat.
+
+  const ausgang = lies('bingo:ausgang') || [];
+  let laeuft = false, geradeFertig = false, fertigUhr;
+
+  function zeigeKnopf() {
+    const zustand = text.value ? 'bereit' : ausgang.length ? 'sendet' : geradeFertig ? 'fertig' : 'bereit';
+    senden.dataset.zustand = zustand;
+    $('knopftext').textContent = { bereit: 'Abschicken', sendet: 'Wird gespeichert', fertig: 'Gespeichert' }[zustand];
+    $('zaehler').textContent = text.value.length + ' / 80';
+  }
+
+  function bestaetige() {
+    geradeFertig = true;
+    clearTimeout(fertigUhr);
+    fertigUhr = setTimeout(() => { geradeFertig = false; zeigeKnopf(); }, 2500);
+    melde('Gespeichert, danke! Fällt dir noch etwas ein?');
+    if (ruhig.matches) return;
+    $('blatt').animate([{ scale: 1 }, { scale: 1.025 }, { scale: 1 }], { duration: 380, easing: 'ease-out' });
+    senden.animate(
+      [{ boxShadow: '0 0 0 0 rgb(201 52 74 / .6)' }, { boxShadow: '0 0 0 20px rgb(201 52 74 / 0)' }],
+      { duration: 650, easing: 'ease-out' });
+  }
+
+  async function leereAusgang() {
+    if (laeuft) return;
+    laeuft = true;
+    while (ausgang.length) {
+      const idee = ausgang[0];
+      try {
+        // Text-Body ohne eigenen Content-Type: Apps Script beantwortet keine CORS-Vorabfragen.
+        await rufe(API, { method: 'POST', body: JSON.stringify(idee), keepalive: true });
+        ausgang.shift();
+        bestaetige();
+      } catch (fehler) {
+        if (!fehler.abgelehnt) {
+          melde('Keine Verbindung. Ich versuche es gleich noch einmal, lass die Seite kurz offen.', true);
+          setTimeout(leereAusgang, 5000);
+          break;
+        }
+        ausgang.shift();
+        melde('„' + idee.text + '“ wurde nicht gespeichert: ' + fehler.message, true);
+        if (!text.value) text.value = idee.text;
+      }
+      merke('bingo:ausgang', ausgang);
+      zeigeKnopf();
+    }
+    laeuft = false;
+  }
+
+  text.addEventListener('input', zeigeKnopf);
+  text.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); formular.requestSubmit(); }
+  });
+
+  formular.addEventListener('submit', e => {
+    e.preventDefault();
+    ausgang.push({ code, ueber: gewaehlt(), text: text.value });
+    merke('bingo:ausgang', ausgang);
+    formular.reset();
+    zeigeWahl();
+    zeigeKnopf();
+    melde('');
+    $('stufe1').focus({ preventScroll: true });
+    leereAusgang();
+  });
+
+  // ---------- Gummiband: Über den Rand ziehen gibt nach und federt zurück ----------
+
+  const blatt = $('blatt');
+  let anker = null;
+  const gummi = weg => { const h = innerHeight; return (1 - 1 / (weg * 0.35 / h + 1)) * h; };
+
+  addEventListener('touchstart', e => {
+    anker = e.touches.length === 1 && e.target !== text && !ruhig.matches ? e.touches[0].clientY : null;
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (anker === null) return;
+    const y = e.touches[0].clientY, weg = y - anker;
+    const amAnfang = scrollY <= 0, amEnde = scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+    if ((weg > 0 && amAnfang) || (weg < 0 && amEnde)) {
+      blatt.classList.add('gezogen');
+      blatt.style.transform = 'translateY(' + Math.sign(weg) * gummi(Math.abs(weg)) + 'px)';
+    } else {
+      anker = y; // Noch im normalen Scrollbereich: Das Band beginnt erst am Rand.
+      blatt.style.transform = '';
+    }
+  }, { passive: true });
+  const loslassen = () => { anker = null; blatt.classList.remove('gezogen'); blatt.style.transform = ''; };
+  addEventListener('touchend', loslassen);
+  addEventListener('touchcancel', loslassen);
+
+  // ---------- Start: Formular ist sofort da, Namen kommen nach ----------
+
+  function sperre(grund, istFehler) {
+    formular.hidden = true;
+    melde(grund, istFehler);
+  }
+
   (async () => {
-    if (!code) return melde('Hier fehlt der Code. Bitte öffne den Link aus der Gruppe.', true);
+    if (!code) return sperre('Hier fehlt der Code. Bitte öffne den Link aus der Gruppe.', true);
+    const ablage = 'bingo:namen:' + code;
+    const gemerkt = lies(ablage);
+    if (gemerkt) zeigeNamen(gemerkt);
+    zeigeKnopf();
+    leereAusgang();
     try {
       const { namen, offen } = await rufe(API + '?' + new URLSearchParams({ code }));
-      if (!offen) return melde('Der Einsendeschluss ist vorbei. Bis Silvester!');
-      $('ueber').append(...namen.map(n => new Option(n, n)));
-      $('formular').hidden = false;
-      melde('');
+      if (!offen) return sperre('Der Einsendeschluss ist vorbei. Bis Silvester!');
+      merke(ablage, namen);
+      zeigeNamen(namen);
     } catch (fehler) {
-      melde(fehler.message, true);
+      if (fehler.abgelehnt) sperre('Der Link ist ungültig. Bitte nimm den Link aus der Gruppe.', true);
+      else if (!gemerkt) melde('Die Namen konnten nicht geladen werden. Bitte lade die Seite neu.', true);
     }
   })();
 
