@@ -45,4 +45,11 @@ assert.throws(() => pruefe({ text: '   ' }), /Zeichen/);
 assert.throws(() => pruefe({ text: 'x'.repeat(81) }), /Zeichen/);
 assert.throws(() => pruefe({}, einstellungen, new Date('2026-12-28T00:00:00Z')), /Einsendeschluss/);
 
+// Neue Namen: nur mit neu-Kennzeichen, vorhandene werden wiedererkannt.
+assert.strictEqual(pruefe({ ueber: '  Oma   Erna ', neu: true }).ueber, 'Oma Erna');
+assert.strictEqual(pruefe({ ueber: 'persona', neu: true }).ueber, 'PersonA');
+assert.strictEqual(pruefe({ ueber: 'generell', neu: true }).ueber, 'Generell');
+for (const ueber of ['', 'X', '123', 'x'.repeat(21)]) assert.throws(() => pruefe({ ueber, neu: true }), /Der Name muss/);
+assert.throws(() => pruefe({ ueber: 'Erna', neu: true, code: 'falsch' }), /ungültig/);
+
 console.log('Alles in Ordnung.');

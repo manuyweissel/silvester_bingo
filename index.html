@@ -44,18 +44,25 @@
   }
   .kachel input:checked + span, #person.gewaehlt { background: var(--grund); color: var(--papier); }
   .kachel input:active + span, #person:active, #senden:active { transform: scale(.96); }
-  .kachel input:focus-visible + span, button:focus-visible, textarea:focus-visible { outline: 3px solid #2a7de1; outline-offset: 2px; }
+  .kachel input:focus-visible + span, button:focus-visible, textarea:focus-visible, .neu input:focus-visible { outline: 3px solid #2a7de1; outline-offset: 2px; }
 
   /* Die Namen erscheinen erst, wenn man sie braucht, und werden per Maske aufgedeckt. */
   .klappe {
-    --auf: 0%; display: grid; grid-template-rows: 0fr; visibility: hidden;
+    --auf: 0%; display: grid; grid-template-rows: 0fr; visibility: hidden; margin: 0 -5px;
     mask-image: linear-gradient(to bottom, #000 calc(var(--auf) - 30%), transparent var(--auf));
     transition: grid-template-rows .3s var(--weich), --auf .3s var(--weich), visibility .3s;
   }
   .klappe.offen { --auf: 130%; grid-template-rows: 1fr; visibility: visible; }
-  .klappe > div { min-height: 0; overflow: hidden; margin: 0 -5px; }
+  .klappe > div { min-height: 0; min-width: 0; overflow: hidden; }
   .namen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 5px 5px; }
-  .namen .kachel span { min-height: 48px; padding: 4px 2px; font-size: 15px; }
+  .namen .kachel span { min-height: 48px; padding: 4px 2px; font-size: 15px; -webkit-hyphens: auto; hyphens: auto; }
+  .neu { padding: 3px 5px 5px; }
+  .neu button { width: 100%; min-height: 48px; font: inherit; font-size: 15px; font-weight: 600; color: inherit; background: none; border: 1.5px dashed var(--tinte); border-radius: 8px; cursor: pointer; }
+  .neu div { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .neu [hidden] { display: none; }
+  .neu input { width: 100%; min-height: 48px; padding: 0 12px; font: inherit; color: inherit; background: #fff; border: 1.5px solid var(--tinte); border-radius: 8px; }
+  .neu div button { padding: 0 16px; color: var(--papier); background: var(--grund); border-style: solid; }
+  .neu button:disabled { opacity: .5; cursor: default; }
   .namen p { grid-column: 1 / -1; margin: 12px 0; text-align: center; }
 
   textarea {
@@ -103,7 +110,16 @@
         <label class="kachel"><input type="radio" name="ueber" value="Generell" required><span>Generell</span></label>
         <button type="button" id="person" aria-expanded="false" aria-controls="klappe">Eine Person</button>
       </div>
-      <div class="klappe" id="klappe"><div><div class="namen" id="namen"><p>Namen laden …</p></div></div></div>
+      <div class="klappe" id="klappe"><div>
+        <div class="namen" id="namen"><p>Namen laden …</p></div>
+        <div class="neu" id="neu" hidden>
+          <button type="button" id="fehlt">Name fehlt? Hier anlegen</button>
+          <div id="neufeld" hidden>
+            <input id="neuname" aria-label="Neuer Name" placeholder="Vor- oder Spitzname" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="next">
+            <button type="button" id="anlegen" disabled>Anlegen</button>
+          </div>
+        </div>
+      </div></div>
     </fieldset>
 
     <div class="stufe" id="stufe2">
@@ -173,10 +189,10 @@
     if (wahl === 'Generell') klappe(false);
   }
 
-  let gezeigteNamen = '';
+  let gezeigteNamen = [];
   function zeigeNamen(namen) {
-    if (gezeigteNamen === JSON.stringify(namen)) return;
-    gezeigteNamen = JSON.stringify(namen);
+    if (JSON.stringify(gezeigteNamen) === JSON.stringify(namen)) return;
+    gezeigteNamen = namen;
     $('namen').replaceChildren(...namen.map(name => {
       const kachel = document.createElement('label');
       kachel.className = 'kachel';
@@ -188,6 +204,37 @@
     }));
     zeigeWahl();
   }
+
+  // Ein neuer Name entsteht im Sheet erst zusammen mit der ersten Idee über ihn.
+  const neueNamen = new Set();
+  const neuerName = () => $('neuname').value.replace(/\s+/g, ' ').trim();
+  const pruefeNeu = () => { $('anlegen').disabled = neuerName().length < 2 || !/\p{L}/u.test(neuerName()); };
+  function legeAn() {
+    const name = neuerName();
+    const gleich = n => n.toLowerCase() === name.toLowerCase();
+    if (!['Generell', ...gezeigteNamen].some(gleich)) {
+      neueNamen.add(name);
+      zeigeNamen([...gezeigteNamen, name]);
+    }
+    [...formular.querySelectorAll('input[name=ueber]')].find(feld => gleich(feld.value)).checked = true;
+    $('neuname').value = '';
+    pruefeNeu();
+    $('neufeld').hidden = true;
+    $('fehlt').hidden = false;
+    zeigeWahl();
+    text.focus();
+  }
+
+  $('fehlt').addEventListener('click', () => {
+    $('fehlt').hidden = true;
+    $('neufeld').hidden = false;
+    $('neuname').focus();
+  });
+  $('anlegen').addEventListener('click', legeAn);
+  $('neuname').addEventListener('input', pruefeNeu);
+  $('neuname').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('anlegen').click(); }
+  });
 
   person.addEventListener('click', () => klappe(!$('klappe').classList.contains('offen')));
   $('stufe1').addEventListener('change', zeigeWahl);
@@ -258,7 +305,8 @@
 
   formular.addEventListener('submit', e => {
     e.preventDefault();
-    ausgang.push({ code, ueber: gewaehlt(), text: text.value });
+    const ueber = gewaehlt();
+    ausgang.push({ code, ueber, text: text.value, neu: neueNamen.has(ueber) });
     merke('bingo:ausgang', ausgang);
     formular.reset();
     zeigeWahl();
@@ -308,10 +356,11 @@
     zeigeKnopf();
     leereAusgang();
     try {
-      const { namen, offen } = await rufe(API + '?' + new URLSearchParams({ code }));
+      const { namen, offen, neueNamen: anlegbar } = await rufe(API + '?' + new URLSearchParams({ code }));
       if (!offen) return sperre('Der Einsendeschluss ist vorbei. Bis Silvester!');
       merke(ablage, namen);
       zeigeNamen(namen);
+      $('neu').hidden = !anlegbar; // Erst zeigen, wenn das Script im Sheet neue Namen annimmt.
     } catch (fehler) {
       if (fehler.abgelehnt) sperre('Der Link ist ungültig. Bitte nimm den Link aus der Gruppe.', true);
       else if (!gemerkt) melde('Die Namen konnten nicht geladen werden. Bitte lade die Seite neu.', true);

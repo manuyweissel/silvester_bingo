@@ -9,6 +9,7 @@ const GENERELL = 'Generell';
 const FELDER = 24;
 const MIN_TEXT = 3;
 const MAX_TEXT = 80;
+const MAX_NAME = 20;
 
 // ---------- Reine Logik (wird von test.js geprüft) ----------
 
@@ -71,20 +72,32 @@ function zieheKarten(ideen, namen) {
   });
 }
 
+/** Bereinigt einen neu eingetippten Namen. Gibt es ihn schon (egal ob groß oder klein), zählt der vorhandene. */
+function pruefeName(eingabe, namen) {
+  const name = String(eingabe || '').replace(/\s+/g, ' ').trim();
+  const bekannt = [GENERELL].concat(namen).find(n => n.toLowerCase() === name.toLowerCase());
+  if (bekannt) return bekannt;
+  if (name.length < 2 || name.length > MAX_NAME || !/\p{L}/u.test(name)) {
+    throw new Error('Der Name muss 2 bis ' + MAX_NAME + ' Zeichen lang sein.');
+  }
+  return name;
+}
+
 /** Prüft eine Einsendung und gibt die bereinigte Idee zurück. */
 function pruefeIdee(eingabe, einstellungen, namen, jetzt) {
   if (!einstellungen.gruppe || eingabe.code !== einstellungen.gruppe) {
     throw new Error('Der Link ist ungültig. Bitte nimm den Link aus der Gruppe.');
   }
   if (!istOffen(einstellungen, jetzt)) throw new Error('Der Einsendeschluss ist leider vorbei.');
-  if (eingabe.ueber !== GENERELL && !namen.includes(eingabe.ueber)) {
+  const ueber = eingabe.neu === true ? pruefeName(eingabe.ueber, namen) : eingabe.ueber;
+  if (eingabe.neu !== true && ueber !== GENERELL && !namen.includes(ueber)) {
     throw new Error('Bitte wähle aus, um wen es geht.');
   }
   const text = String(eingabe.text || '').replace(/\s+/g, ' ').trim();
   if (text.length < MIN_TEXT || text.length > MAX_TEXT) {
     throw new Error('Die Idee muss ' + MIN_TEXT + ' bis ' + MAX_TEXT + ' Zeichen lang sein.');
   }
-  return { ueber: eingabe.ueber, text: text };
+  return { ueber: ueber, text: text };
 }
 
 /** Ohne gültiges Datum im Sheet gibt es keinen Einsendeschluss. */
@@ -148,7 +161,7 @@ function doGet(e) {
       const einstellungen = leseEinstellungen();
       if (p.druck && p.druck === einstellungen.druck) return { karten: zeilen('Karten').filter(z => z[1]).map(alsKarte) };
       if (p.code && p.code === einstellungen.gruppe) {
-        return { namen: leseNamen(), offen: istOffen(einstellungen, new Date()) };
+        return { namen: leseNamen(), offen: istOffen(einstellungen, new Date()), neueNamen: true };
       }
     }
     throw new Error('Der Link ist ungültig.');
@@ -157,7 +170,17 @@ function doGet(e) {
 
 function doPost(e) {
   return antworte(() => {
-    const idee = pruefeIdee(JSON.parse(e.postData.contents), leseEinstellungen(), leseNamen(), new Date());
+    const eingabe = JSON.parse(e.postData.contents);
+    // Legen zwei Leute gleichzeitig denselben Namen an, soll er nur einmal entstehen.
+    const sperre = eingabe.neu === true ? LockService.getScriptLock() : null;
+    if (sperre) sperre.waitLock(10000);
+    const namen = leseNamen();
+    const idee = pruefeIdee(eingabe, leseEinstellungen(), namen, new Date());
+    if (idee.ueber !== GENERELL && !namen.includes(idee.ueber)) tab('Namen').appendRow([alsText(idee.ueber)]);
+    if (sperre) {
+      SpreadsheetApp.flush();
+      sperre.releaseLock();
+    }
     tab('Ideen').appendRow([idee.ueber, idee.text].map(alsText));
     return { ok: true };
   });
