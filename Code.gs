@@ -13,9 +13,12 @@ const MAX_NAME = 20;
 
 // ---------- Reine Logik (wird von test.js geprüft) ----------
 
+/** Für Vergleiche: Kleinschreibung ohne Akzente, damit "Manu" auch "Manú" findet. */
+const schlicht = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+
 /** Kommt der Name als eigenes Wort im Text vor? Auch "Tims", aber nicht "Stimmung". */
 function nennt(text, name) {
-  const woerter = s => ' ' + s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
+  const woerter = s => ' ' + schlicht(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
   const t = woerter(text) + ' ';
   const n = woerter(name);
   return t.includes(n + ' ') || t.includes(n + 's ');
@@ -72,10 +75,10 @@ function zieheKarten(ideen, namen) {
   });
 }
 
-/** Bereinigt einen neu eingetippten Namen. Gibt es ihn schon (egal ob groß oder klein), zählt der vorhandene. */
+/** Bereinigt einen neu eingetippten Namen. Gibt es ihn schon (egal ob groß, klein oder ohne Akzent), zählt der vorhandene. */
 function pruefeName(eingabe, namen) {
   const name = String(eingabe || '').replace(/\s+/g, ' ').trim();
-  const bekannt = [GENERELL].concat(namen).find(n => n.toLowerCase() === name.toLowerCase());
+  const bekannt = [GENERELL].concat(namen).find(n => schlicht(n) === schlicht(name));
   if (bekannt) return bekannt;
   if (name.length < 2 || name.length > MAX_NAME || !/\p{L}/u.test(name)) {
     throw new Error('Der Name muss 2 bis ' + MAX_NAME + ' Zeichen lang sein.');

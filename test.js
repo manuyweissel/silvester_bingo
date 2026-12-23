@@ -25,6 +25,8 @@ zieheKarten([...ideen, kuss], namen).slice(0, 2).forEach(k => assert(!k.felder.s
 
 assert(nennt('Tims Hose reißt', 'Tim') && nennt('Dann tanzt Anna B. los', 'Anna B.'));
 assert(!nennt('Die Stimmung kippt', 'Tim'));
+assert(nennt('Manus Glas fällt um', 'Manú') && nennt('manú tanzt', 'Manu'));
+assert.strictEqual(pruefeName('manu', ['Manú']), 'Manú');
 assert.strictEqual(beschriftung({ ueber: 'Tim', text: 'schläft ein' }), 'Tim: schläft ein');
 assert.strictEqual(beschriftung({ ueber: 'Tim', text: 'Tim schläft ein' }), 'Tim schläft ein');
 

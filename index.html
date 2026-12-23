@@ -211,7 +211,8 @@
   const pruefeNeu = () => { $('anlegen').disabled = neuerName().length < 2 || !/\p{L}/u.test(neuerName()); };
   function legeAn() {
     const name = neuerName();
-    const gleich = n => n.toLowerCase() === name.toLowerCase();
+    const schlicht = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''); // wie in Code.gs
+    const gleich = n => schlicht(n) === schlicht(name);
     if (!['Generell', ...gezeigteNamen].some(gleich)) {
       neueNamen.add(name);
       zeigeNamen([...gezeigteNamen, name]);
