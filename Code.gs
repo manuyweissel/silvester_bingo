@@ -168,7 +168,8 @@ function doGet(e) {
       const einstellungen = leseEinstellungen();
       if (p.druck && p.druck === einstellungen.druck) return { karten: zeilen('Karten').filter(z => z[1]).map(alsKarte) };
       if (p.code && p.code === einstellungen.gruppe) {
-        return { namen: leseNamen(), offen: istOffen(einstellungen, new Date()), neueNamen: true, anzahl: leseIdeen().length };
+        const { schluss } = einstellungen;
+        return { namen: leseNamen(), offen: istOffen(einstellungen, new Date()), schluss, neueNamen: true, anzahl: leseIdeen().length };
       }
     }
     throw new Error('Der Link ist ungültig.');
@@ -210,7 +211,7 @@ function einrichten() {
     Einstellungen: [
       ['Gruppen-Code', schluessel('g')],
       ['Druck-Code (geheim)', schluessel('d')],
-      ['Einsendeschluss', Utilities.parseDate('2026-12-27 23:59', 'Europe/Berlin', 'yyyy-MM-dd HH:mm')],
+      ['Einsendeschluss', Utilities.parseDate('2026-12-30 23:59', 'Europe/Berlin', 'yyyy-MM-dd HH:mm')],
       ['Link für die Gruppe', '="' + SEITE + '#code="&B1'],
       ['Link zum Drucken (geheim)', '="' + SEITE + 'karte.html#druck="&B2'],
     ],

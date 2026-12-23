@@ -14,6 +14,7 @@
     --grund: #12403c; --nacht: #0d1b30; --papier: #fff8e7; --tinte: #1d2420; --stempel: #c9344a; --gold: #e8b145;
     --blass: rgb(29 36 32 / .35); --rosa: rgb(201 52 74 / .1);
     --weich: cubic-bezier(.2, .8, .2, 1); --feder: cubic-bezier(.2, 1.4, .4, 1);
+    --serife: Rockwell, "Roboto Slab", Georgia, serif;
 
     /* Die Strahlen vom Feuerwerk-Symbol auf der Karte, dazwischen kürzere und Funken. Farbe wie --gold. */
     --feuerwerk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8b145' stroke-width='.55' stroke-linecap='round'%3E%3Cg transform='rotate(11 12 12)'%3E%3Cpath id='s' d='M12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2'/%3E%3Cg transform='rotate(22.5 12 12)'%3E%3Cuse href='%23s' transform='matrix(.78 0 0 .78 2.64 2.64)'/%3E%3Cg stroke-width='.9'%3E%3Ccircle cx='12' cy='12' r='10.8' stroke-dasharray='.01 8.472'/%3E%3Ccircle cx='12' cy='12' r='2.2' stroke-dasharray='.01 1.718'/%3E%3C/g%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
@@ -27,7 +28,7 @@
   [hidden] { display: none !important; }
   html { overscroll-behavior: none; } /* Das Gummiband unten im Script übernimmt. */
   body {
-    margin: 0; min-height: 100vh; min-height: 100dvh; padding: 16px; display: grid; place-items: center;
+    margin: 0; min-height: 100vh; min-height: 100dvh; padding: 16px; display: grid; place-items: center; align-content: center; gap: 12px;
     background: var(--grund); color: var(--tinte); font: 17px/1.45 system-ui, sans-serif;
   }
   /* Fest, damit der Himmel stehen bleibt, wenn das Blatt länger wird oder am Gummiband hängt. */
@@ -39,7 +40,13 @@
     transition: transform .55s var(--feder);
   }
   main.gezogen { transition: none; }
-  h1, #introtitel { margin: 0; padding-bottom: 6px; font: 700 clamp(26px, 8vw, 32px)/1.1 Rockwell, "Roboto Slab", Georgia, serif; }
+  #timer {
+    font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; color: var(--papier);
+    background: var(--nacht); box-shadow: 0 0 10px 10px var(--nacht); /* verdeckt die Funken, die sonst aussehen wie Satzzeichen */
+  }
+  /* Feste Breite, damit beim Ticken nichts wackelt. */
+  #timer b { display: inline-block; min-width: 1.25em; text-align: right; font: 700 28px/1 var(--serife); color: var(--gold); }
+  h1 { margin: 0; padding-bottom: 6px; font: 700 clamp(26px, 8vw, 32px)/1.1 var(--serife); }
   p { margin: 0 0 20px; }
   .kopf { display: flex; align-items: center; justify-content: space-between; margin-top: -6px; }
   #erklaerung {
@@ -118,7 +125,7 @@
   @keyframes drehen { to { rotate: 1turn; } }
 
   #meldung { min-height: 3.3em; margin: 14px 0 0; font-weight: 600; white-space: pre-line; }
-  #meldung b, .aufruf b { font: 700 2em/.9 Rockwell, "Roboto Slab", Georgia, serif; }
+  #meldung b, .aufruf b { font: 700 2em/.9 var(--serife); }
   #meldung b { font-size: 1.7em; color: var(--stempel); }
   #meldung.fehler { color: #a3182c; }
 
@@ -133,17 +140,22 @@
   #intro::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--funken); mask-image: linear-gradient(transparent 30%, #000 42%); }
   #intro :focus-visible { outline-color: var(--papier); }
   .buehne {
-    --karte: clamp(170px, min(84vw, 100dvh - 340px), 380px);
+    --karte: clamp(170px, min(84vw, 100dvh - 350px), 380px);
     display: grid; grid-template-rows: auto auto auto 1fr auto; width: 100%; max-width: 460px; height: 100%; max-height: 800px;
   }
-  #introtitel { justify-self: start; outline: 0; }
-  #introtitel, .saetze { position: relative; z-index: 1; } /* Text bleibt über den fliegenden Zetteln lesbar. */
-  .saetze { display: grid; }
-  .saetze p { margin: 0; }
-  #ueberspringen {
-    visibility: hidden; order: -1; justify-self: end; z-index: 1; min-height: 48px; margin-right: -12px; padding: 0 12px; font: inherit; font-size: 16px;
+  /* Wie bei einer Story: ein Balken pro Szene, er füllt sich, solange sie läuft. */
+  .balken { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; padding-top: 10px; }
+  .balken i { height: 3px; border-radius: 2px; background: linear-gradient(var(--papier) 0 0) no-repeat rgb(255 248 231 / .3); }
+  .leiste, .saetze { position: relative; z-index: 1; display: grid; } /* Text bleibt über den fliegenden Zetteln lesbar. */
+  .leiste { grid-template-columns: 1fr auto; align-items: center; }
+  #introtitel { justify-self: start; margin: 0; font: 700 19px/1.2 var(--serife); color: var(--gold); outline: 0; }
+  #ueberspringen, #nochmal {
+    grid-area: 1 / 2; justify-self: end; min-height: 48px; margin-right: -12px; padding: 0 12px; font: inherit; font-size: 16px;
     color: inherit; background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer;
   }
+  #ueberspringen { visibility: hidden; opacity: 0; }
+  .satz { margin: 0; text-wrap: balance; }
+  .satz b { display: block; margin-bottom: 4px; font: 700 clamp(23px, 7vw, 28px)/1.15 var(--serife); }
 
   .kartenplatz { place-self: center; width: var(--karte); }
   .minikarte {
@@ -156,15 +168,23 @@
   .platz.leer { border-color: var(--stempel); background: var(--rosa); }
   .zettel, .mitte { position: relative; display: grid; place-items: center; }
   .zettel { background: #fff; border: 1.5px solid var(--tinte); border-radius: 5px; }
-  .zettel svg { width: 62%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .zettel svg { position: relative; width: 62%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .zettel span {
     position: absolute; inset: -1.5px auto -1.5px calc(100% - 3px); display: grid; align-items: center; padding: 0 14px 0 8px;
     font-size: clamp(13px, 4.1vw, 16px); font-weight: 600; line-height: 1.2; white-space: pre; opacity: 0;
     background: #fff; border: 1.5px solid var(--tinte); border-left: 0; border-radius: 0 5px 5px 0;
   }
-  .mitte {
-    font-size: calc(var(--karte) * .036); font-weight: 700; line-height: 1.2; text-align: center;
-    background: radial-gradient(circle closest-side, #ff8a8f 92%, transparent 95%);
+  .mitte { font-size: calc(var(--karte) * .036); font-weight: 700; line-height: 1.2; text-align: center; }
+  .mitte, .marke { background: radial-gradient(circle closest-side, #ff8a8f 92%, transparent 95%); } /* wie auf der echten Handykarte */
+  /* Diese drei gibt es nur in Szene 3. */
+  .marke { position: absolute; inset: 0; opacity: 0; }
+  .reihe {
+    width: calc(500% + 20px); border-radius: 5px; opacity: 0;
+    outline: 4px solid var(--gold); outline-offset: 1px; box-shadow: 0 0 20px 6px var(--gold);
+  }
+  .bingo {
+    position: absolute; inset: 0; width: max-content; height: max-content; margin: auto; padding: .1em .45em .16em; rotate: -4deg; opacity: 0;
+    font: 700 calc(var(--karte) * .17)/1.1 var(--serife); color: var(--gold); background: var(--nacht); border: 3px solid; border-radius: 8px;
   }
   /* Ein Feuerwerk ist nur sichtbar, solange zuende() es laufen lässt. Es verglüht per Maske von innen nach außen. */
   .rakete {
@@ -174,8 +194,9 @@
   }
   .aufruf {
     position: relative; width: max-content; margin: calc(var(--karte) * -.13) auto 0; white-space: pre-line; padding: 8px 18px; rotate: -4deg;
-    font: 700 25px/1.15 Rockwell, "Roboto Slab", Georgia, serif; text-align: center;
+    font: 700 25px/1.15 var(--serife); text-align: center;
     color: var(--stempel); background: #fff; border: 3px solid; border-radius: 8px;
+    min-height: 98px; align-content: center; /* mit und ohne Zahl gleich hoch, sonst rutscht die Karte */
   }
 
   /* Beim Schließen wird die Bingokarte zum Formularblatt. */
@@ -191,24 +212,27 @@
   @media (max-height: 510px) {
     #intro { overflow-y: auto; }
     #los { position: sticky; z-index: 1; bottom: 0; }
+    .zettel span { inset-block: -7px; font-size: 14px; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .saetze p { grid-area: 1 / 1; }
-    #satz1 { opacity: 0; }
+    .satz { grid-area: 1 / 1; }
+    .satz:not(:last-child) { opacity: 0; }
     .nurtext { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: .01ms !important; }
     .sendet { animation-duration: 3s; }
-    #intro { overflow-y: auto; }
+    #intro { overflow-y: auto; padding-top: 16px; background: linear-gradient(var(--nacht), var(--grund)); }
+    #intro::before { display: none; }
     .buehne { --karte: clamp(170px, min(84vw, 100dvh - 440px), 320px); height: auto; max-height: none; gap: 10px; }
     .saetze { gap: 10px; }
-    #ueberspringen { display: none; }
+    .balken, #ueberspringen, #nochmal { display: none; }
     #los { position: sticky; bottom: 0; }
   }
 </style>
 </head>
 <body>
+<div id="timer" role="timer" hidden><b></b> <span id="tage">Tage</span> <b></b> Std <b></b> Min <b></b> Sek<br>zum Einreichen, dann entstehen die Karten</div>
 <!-- Unsichtbar, bis das Script entschieden hat, ob erst das Intro kommt. Sonst blitzt das Formular auf. -->
 <main id="blatt" style="visibility: hidden">
   <div class="kopf">
@@ -257,12 +281,18 @@
 
 <dialog id="intro" aria-labelledby="introtitel">
   <div class="buehne">
-    <h2 id="introtitel" class="maske" tabindex="-1" autofocus>Silvester-Bingo</h2>
-    <button type="button" id="ueberspringen">Überspringen</button>
+    <div class="balken" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="leiste">
+      <h2 id="introtitel" tabindex="-1" autofocus>Silvester-Bingo</h2>
+      <button type="button" id="ueberspringen">Überspringen</button>
+      <button type="button" id="nochmal">Nochmal</button>
+    </div>
     <div class="saetze">
-      <p id="satz1" class="maske">Bingo mal anders<span class="nurtext">: Jemand macht einen Klimmzug,
-        lässt Kippe fallen oder betont, wie schön es gerade doch ist.</span></p>
-      <p id="satz2" class="maske">Jeder schickt Ideen ein. Daraus wird für jeden eine eigene Karte.</p>
+      <p class="satz maske"><b>Bingo mal anders</b>Statt Zahlen zählt, was bei uns an Silvester passiert.<span class="nurtext">
+        Zum Beispiel: Jemand macht einen Klimmzug, jemand lässt Kippe fallen oder der Sekt ist leer.</span></p>
+      <p class="satz maske"><b>Jeder schickt Ideen ein</b>Daraus wird bis Silvester für jeden eine eigene Karte.</p>
+      <p class="satz maske"><b>Passiert etwas davon, kreuzt du es an</b>Fünf in einer Reihe: Bingo!</p>
+      <p class="satz maske"><b>Jetzt du!</b>Was könnte bei uns passieren? <span id="bitte"></span></p>
     </div>
     <div class="kartenplatz">
       <div class="minikarte" id="minikarte" aria-hidden="true"><div class="papier maske" id="papier"></div></div>
@@ -410,9 +440,33 @@
 
   function zaehleRunter(neu) {
     fehlend = neu;
-    $('aufruf').replaceChildren(...mitZahl(neu > 1 ? 'Es fehlen noch\n' + neu + ' Ideen!' : neu === 1 ? 'Es fehlt noch\n1 Idee!' : 'Fehlen nur noch\ndeine Ideen!'));
+    $('aufruf').replaceChildren(...mitZahl(neu > 1 ? 'Uns fehlen noch\n' + neu + ' Ideen!' : neu === 1 ? 'Uns fehlt noch\n1 Idee!' : 'Fehlen nur noch\ndeine Ideen!'));
   }
-  const stand = () => fehlend > 1 ? 'Es fehlen noch ' + fehlend + ' Ideen.' : fehlend === 1 ? 'Es fehlt noch 1 Idee.' : 'Ziel geschafft, mehr geht trotzdem!';
+  const stand = () => fehlend > 1 ? 'Uns fehlen noch ' + fehlend + ' Ideen.' : fehlend === 1 ? 'Uns fehlt noch 1 Idee.' : 'Ziel geschafft, mehr geht trotzdem!';
+
+  // ---------- Timer ----------
+
+  const VORBEI = 'Die Zeit ist um, jetzt entstehen die Bingokarten. Bis Silvester!';
+  let ende; // Einsendeschluss
+
+  function setzeEnde(wann) {
+    const neu = new Date(wann);
+    if (!(neu > Date.now())) return; // fehlt, ist kein Datum oder schon vorbei
+    ende = neu;
+    $('bitte').textContent = 'Schick bis zum ' + ende.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', timeZone: 'Europe/Berlin' })
+      + ' am besten ' + PRO_PERSON + ' Ideen, ganz anonym.';
+    $('timer').hidden = false;
+    ticke();
+  }
+  function ticke() {
+    if ($('timer').hidden) return;
+    const s = Math.floor((ende - Date.now()) / 1000);
+    if (s < 0) return sperre(VORBEI);
+    const teile = [Math.floor(s / 86400), ...[s / 3600 % 24, s / 60 % 60, s % 60].map(t => String(Math.floor(t)).padStart(2, '0'))];
+    $('timer').querySelectorAll('b').forEach((feld, i) => { feld.textContent = teile[i]; });
+    $('tage').textContent = teile[0] === 1 ? 'Tag' : 'Tage';
+  }
+  setInterval(ticke, 1000);
 
   // ---------- Absenden ----------
   // Apps Script braucht 1 bis 3 Sekunden. Deshalb wird das Formular sofort frei und die Idee geht im
@@ -512,22 +566,24 @@
   addEventListener('touchend', loslassen);
   addEventListener('touchcancel', loslassen);
 
-  // ---------- Intro: erklärt beim ersten Öffnen in drei Szenen, worum es geht ----------
+  // ---------- Intro: erklärt beim ersten Öffnen in vier Szenen, worum es geht ----------
 
-  // Zeitpunkte in ms. Mehr oder weniger Lesezeit am Anfang = SZENE2 ändern, der Rest rückt mit.
-  const SZENE2 = 4600, SZENE3 = SZENE2 + 3400, ENDE = SZENE3 + 1900;
+  const GESEHEN = 'bingo:intro2'; // Andere Zahl = alle sehen das Intro noch einmal.
+  // Zeitpunkte in ms. Mehr oder weniger Lesezeit = Zahl ändern, der Rest rückt mit.
+  const SZENE2 = 7500, SZENE3 = SZENE2 + 4000, SZENE4 = SZENE3 + 5000, ENDE = SZENE4 + 1500;
+  const MARKEN = [0, SZENE2, SZENE3, SZENE4, ENDE];
 
-  // Feld auf der Karte (0 bis 24), Symbol, bei den ersten drei auch der Text aus Szene 1. Reihe 5 bleibt leer.
+  // Feld auf der Karte (0 bis 24) und Symbol. Die ersten vier haben auch Text und füllen mit dem Freifeld die mittlere Reihe.
   const ZETTEL = [
-    [5, 'M2.5 21.5V3h19v18.5M13.8 7a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM8 3l-.8 5.8 4.8 2.2 4.8-2.2L16 3M12 11v4.4l-2 4.1M12 15.4l2 4.1', 'macht einen Klimmzug'], // Reckstange
-    [1, 'M2.5 15h14v4h-14zM7 15v4M20.5 15v4M20.5 11.5c0-2.4-3.2-2-3.2-4.4 0-1.9 2-1.9 2-3.6', 'lässt Kippe fallen'], // Zigarette
-    [14, 'M4.5 3h15A1.5 1.5 0 0 1 21 4.5v11a1.5 1.5 0 0 1-1.5 1.5H12l-5 4.5V17H4.5A1.5 1.5 0 0 1 3 15.5v-11A1.5 1.5 0 0 1 4.5 3zM12 13.6C9 11.6 8 10.3 8 8.7a2.05 2.05 0 0 1 4-.6 2.05 2.05 0 0 1 4 .6c0 1.6-1 2.9-4 4.9z', 'betont, wie schön\nes gerade doch ist'], // Sprechblase mit Herz
-    [7, 'M8.5 3h7l-.8 8.2a2.7 2.7 0 0 1-5.4 0zM12 14v7M8.5 21h7M8.9 7.2h6.2'], // Sektglas
+    [10, 'M2.5 21.5V3h19v18.5M13.8 7a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM8 3l-.8 5.8 4.8 2.2 4.8-2.2L16 3M12 11v4.4l-2 4.1M12 15.4l2 4.1', 'Jemand macht\neinen Klimmzug'], // Reckstange
+    [11, 'M2.5 15h14v4h-14zM7 15v4M20.5 15v4M20.5 11.5c0-2.4-3.2-2-3.2-4.4 0-1.9 2-1.9 2-3.6', 'Jemand lässt\nKippe fallen'], // Zigarette
+    [13, 'M4.5 3h15A1.5 1.5 0 0 1 21 4.5v11a1.5 1.5 0 0 1-1.5 1.5H12l-5 4.5V17H4.5A1.5 1.5 0 0 1 3 15.5v-11A1.5 1.5 0 0 1 4.5 3zM12 13.6C9 11.6 8 10.3 8 8.7a2.05 2.05 0 0 1 4-.6 2.05 2.05 0 0 1 4 .6c0 1.6-1 2.9-4 4.9z', 'Jemand betont, wie schön\nes gerade doch ist'], // Sprechblase mit Herz
+    [14, 'M8.5 3h7l-.8 8.2a2.7 2.7 0 0 1-5.4 0zM12 14v7M8.5 21h7M8.9 7.2h6.2', 'Der Sekt ist leer'], // Sektglas
     [16, 'M8 2.5h8A1.5 1.5 0 0 1 17.5 4v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5zM11 18.5h2'], // Handy
-    [10, 'M12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2'], // Feuerwerk
+    [1, 'M12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2'], // Feuerwerk
     [4, 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 6.5V12l3.5 2'], // Uhr
     [18, 'M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM15.2 13.5a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0z'], // Kamera
-    [13, 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 14.2c1 1.6 2.4 2.3 4 2.3s3-.7 4-2.3M9 9.2h.01M15 9.2h.01'], // Smiley
+    [7, 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8 14.2c1 1.6 2.4 2.3 4 2.3s3-.7 4-2.3M9 9.2h.01M15 9.2h.01'], // Smiley
   ];
 
   const intro = $('intro'), minikarte = $('minikarte');
@@ -542,14 +598,15 @@
   const belegt = [12, ...ZETTEL.map(z => z[0])];
   const plaetze = Array.from({ length: 25 }, (_, i) => lege(belegt.includes(i) ? 'platz' : 'platz leer', i));
   const zettel = ZETTEL.map(([feld, pfad, worte]) => lege('zettel', feld,
-    '<svg viewBox="0 0 24 24"><path d="' + pfad + '"/></svg>' + (worte ? '<span>' + worte + '</span>' : '')));
-  const mitte = lege('mitte', 12, 'Frohes Neues!');
+    (worte ? '<i class="marke"></i>' : '') + '<svg viewBox="0 0 24 24"><path d="' + pfad + '"/></svg>' + (worte ? '<span>' + worte + '</span>' : '')));
+  zettel[0].style.zIndex = 1; // Sein Text klappt in Szene 3 über die Felder daneben.
+  const mitte = lege('mitte', 12, 'Frohes Neues!'), reihe = lege('reihe', 10), bingo = lege('bingo', 15, 'Bingo!');
 
   let laufend = [];
   const introZeit = () => laufend.length ? laufend[0].currentTime : ENDE;
 
   function zeigeIntro() {
-    intro.showModal();
+    if (intro.open) $('introtitel').focus(); else intro.showModal(); // Bei "Nochmal" ist es noch offen.
     laufend.forEach(a => a.cancel());
     laufend = [];
     if (ruhig.matches) return; // Das Endbild erklärt alles auch ohne Bewegung.
@@ -560,17 +617,23 @@
     const spiele = (teil, ...bilder) => laufend.push(teil.animate(
       bilder.map(([ms, stil, easing = 'linear']) => ({ offset: ms / ENDE, easing, ...stil })), ENDE));
     const deckeAuf = (teil, ab, bis) => spiele(teil, [0, { '--auf': '0%' }], [ab, { '--auf': '0%' }, WEICH], [bis, { '--auf': '130%' }]);
+    const klar = { opacity: 1, filter: 'blur(0px)' }, fort = { opacity: 0, filter: 'blur(7px)' };
 
-    // Sätze und Titel
-    deckeAuf($('introtitel'), 0, 600);
-    deckeAuf($('satz1'), 250, 950);
-    spiele($('satz1'), [0, { opacity: 1 }], [SZENE2 - 50, { opacity: 1, filter: 'blur(0px)' }], [SZENE2 + 200, { opacity: 0, filter: 'blur(7px)' }]);
-    deckeAuf($('satz2'), SZENE2 + 150, SZENE2 + 850);
-    spiele($('ueberspringen'), [0, { visibility: 'visible', opacity: 1 }], [SZENE3 + 950, { visibility: 'visible', opacity: 1 }], [SZENE3 + 1250, { visibility: 'visible', opacity: 0 }]);
+    // Jede Szene hat ihren Balken und ihren Satz. Der letzte Satz bleibt stehen.
+    const balken = intro.querySelectorAll('.balken i');
+    intro.querySelectorAll('.satz').forEach((satz, i) => {
+      const ab = MARKEN[i], bis = MARKEN[i + 1], leer = { backgroundSize: '0% 100%' };
+      deckeAuf(satz, ab + 150, ab + 850);
+      if (bis < ENDE) spiele(satz, [0, klar], [bis - 50, klar], [bis + 200, fort]);
+      spiele(balken[i], [0, leer], [ab, leer], [bis, { backgroundSize: '100% 100%' }]);
+    });
+    const an = { visibility: 'visible', opacity: 1 }, aus = { visibility: 'hidden', opacity: 0 };
+    spiele($('ueberspringen'), [0, an], [SZENE4 + 650, an], [SZENE4 + 950, aus]);
+    spiele($('nochmal'), [0, aus], [SZENE4 + 950, aus], [SZENE4 + 1250, an]);
 
     // Zettel: reinfliegen, durcheinanderkreisen, ins eigene Feld schnappen
     const B = innerWidth, H = innerHeight, karte = minikarte.getBoundingClientRect();
-    const oben = $('satz2').getBoundingClientRect().bottom + 45, unten = H - 50;
+    const oben = intro.querySelector('.saetze').getBoundingClientRect().bottom + 45, unten = H - 50;
     const kreis = (grad, radius) => { // Punkt auf einer Ellipse im freien Bereich unter dem Text
       const w = grad * Math.PI / 180;
       return [B / 2 + Math.cos(w) * B * .36 * radius, (oben + unten) / 2 + Math.sin(w) * (unten - oben) / 2 * radius];
@@ -581,49 +644,59 @@
       const nach = ([x, y], drehung, groesse) => ({
         translate: (x - r.left - r.width / 2) + 'px ' + (y - r.top - r.height / 2) + 'px', rotate: drehung + 'deg', scale: groesse,
       });
-      const grad = worte ? i * 120 - 150 : i * 60, radius = worte ? .42 : 1, kipp = i % 2 ? -9 : 9;
-      const ablauf = [];
+      const grad = worte ? i * 90 - 135 : i * 72, radius = worte ? .42 : 1, kipp = i % 2 ? -9 : 9;
+      const imFeld = { translate: '0px 0px', rotate: '0deg', scale: 1 }, ablauf = [];
       if (worte) {
-        const zeile = [(B - breite) / 2, karte.top + karte.height * (.2 + i * .25)];
+        const zeile = [(B - breite) / 2, karte.top + karte.height * (.12 + i * .25)];
         const draussen = nach([i % 2 ? B + r.width : -breite - r.width, zeile[1]], kipp, 1);
-        ablauf.push([0, draussen], [600 + i * 500, draussen, FEDER], [1200 + i * 500, nach(zeile, 0, 1)], [SZENE2 + 50 + i * 60, nach(zeile, 0, 1), SANFT]);
-        spiele(worte, [0, { opacity: 1 }], [SZENE2 - 50, { opacity: 1, filter: 'blur(0px)' }], [SZENE2 + 200, { opacity: 0, filter: 'blur(7px)' }]);
+        ablauf.push([0, draussen], [1300 + i * 600, draussen, FEDER], [1900 + i * 600, nach(zeile, 0, 1)], [SZENE2 + 50 + i * 60, nach(zeile, 0, 1), SANFT]);
+        spiele(worte, [0, klar], [SZENE2 - 50, klar], [SZENE2 + 200, fort],
+          ...i ? [] : [[SZENE3 + 900, fort], [SZENE3 + 1200, klar], [SZENE3 + 2300, klar], [SZENE3 + 2500, fort]]);
       } else {
         const [x, y] = kreis(grad, 1); // die unteren kommen von unten, die anderen von der Seite, nie über den Text
         const draussen = nach(y > unten - 60 ? [x, H + r.height] : [x < B / 2 ? -r.width : B + r.width, y], kipp * 6, 1.25);
-        ablauf.push([0, draussen], [SZENE2 + (i - 3) * 70, draussen, WEICH]);
+        ablauf.push([0, draussen], [SZENE2 + (i - 4) * 70, draussen, WEICH]);
       }
       ablauf.push(
         [SZENE2 + 900 + i * 40, nach(kreis(grad, radius), kipp, 1.25), SANFT],
         [SZENE2 + 1750 + i * 110, nach(kreis(grad + 60, radius), -kipp, 1.25), FEDER],
-        [SZENE2 + 2250 + i * 110, { translate: '0px 0px', rotate: '0deg', scale: 1 }]);
+        [SZENE2 + 2250 + i * 110, imFeld]);
+      // Der erste wird in Szene 3 noch einmal groß, damit man sieht, was da angekreuzt wird.
+      if (!i) ablauf.push([SZENE3 + 900, imFeld, FEDER], [SZENE3 + 1250, { ...imFeld, scale: 1.3 }], [SZENE3 + 2350, { ...imFeld, scale: 1.3 }, WEICH], [SZENE3 + 2650, imFeld]);
       spiele(teil, ...ablauf);
     });
 
-    // Karte: Papier und leere Felder entstehen, in Szene 3 leuchten die Lücken auf
+    // Karte: Papier und leere Felder entstehen, in Szene 4 leuchten die Lücken auf
     deckeAuf($('papier'), SZENE2 + 650, SZENE2 + 1350);
     plaetze.forEach((teil, i) => {
       const welle = (Math.floor(i / 5) + i % 5) * 45;
       const ruhe = { borderColor: 'var(--blass)', backgroundColor: 'transparent' };
       const klein = { opacity: 0, scale: .4, ...ruhe }, da = { opacity: 1, scale: 1, ...ruhe };
       const bilder = [[0, klein], [SZENE2 + 750 + welle, klein, FEDER], [SZENE2 + 1050 + welle, da]];
-      if (teil.classList.contains('leer')) bilder.push([SZENE3 + welle, da, WEICH],
-        [SZENE3 + 200 + welle, { scale: 1.14, borderColor: 'var(--stempel)', backgroundColor: 'rgb(201 52 74 / .5)' }, WEICH],
-        [SZENE3 + 550 + welle, { scale: 1, borderColor: 'var(--stempel)', backgroundColor: 'var(--rosa)' }]);
+      if (teil.classList.contains('leer')) bilder.push([SZENE4 + welle, da, WEICH],
+        [SZENE4 + 200 + welle, { scale: 1.14, borderColor: 'var(--stempel)', backgroundColor: 'rgb(201 52 74 / .5)' }, WEICH],
+        [SZENE4 + 550 + welle, { scale: 1, borderColor: 'var(--stempel)', backgroundColor: 'var(--rosa)' }]);
       spiele(teil, ...bilder);
     });
     spiele(mitte, [0, { opacity: 0, scale: 2.4 }], [SZENE2 + 3000, { opacity: 0, scale: 2.4 }, FEDER], [SZENE2 + 3300, { opacity: 1, scale: 1 }]);
 
-    // Schluss: Stempel fliegt rein, die Karte gibt beim Aufprall nach, Feuerwerk geht hoch, der Knopf federt hoch
+    // Spielzug: ankreuzen, bis die Reihe voll ist, dann Bingo und Feuerwerk. Mit Szene 4 verschwindet das wieder.
+    const lande = (teil, ab, von) => spiele(teil, [0, { opacity: 0, scale: von }], [ab, { opacity: 0, scale: von }, FEDER],
+      [ab + 350, { opacity: 1, scale: 1 }], [SZENE4, { opacity: 1, scale: 1 }], [SZENE4 + 250, { opacity: 0, scale: 1 }]);
+    minikarte.querySelectorAll('.marke').forEach((marke, i) => lande(marke, SZENE3 + (i ? 2550 + i * 250 : 1900), 2.4));
+    lande(reihe, SZENE3 + 3550, 1.1);
+    lande(bingo, SZENE3 + 3650, 2.4);
+    laufend.push(...zuende(minikarte, [[2, 22, 46, SZENE3 + 3750], [99, 27, 56, SZENE3 + 3850], [3, 90, 52, SZENE3 + 3950], [98, 80, 42, SZENE3 + 4050]]));
+
+    // Schluss: Stempel fliegt rein, der Knopf federt hoch. Bei Stempel und Bingo gibt die Karte beim Aufprall nach.
     const weg = { translate: B + 'px -90px', rotate: '22deg', scale: 1.25 };
-    spiele($('aufruf'), [0, weg], [SZENE3 + 450, weg, FEDER], [SZENE3 + 1000, { translate: '0px 0px', rotate: '-4deg', scale: 1 }]);
-    spiele(minikarte, [SZENE3 + 700, { scale: 1 }], [SZENE3 + 800, { scale: .97 }], [SZENE3 + 1050, { scale: 1 }]);
-    laufend.push(...zuende(minikarte, [[2, 22, 46, SZENE3 + 700], [99, 27, 56, SZENE3 + 800], [3, 90, 52, SZENE3 + 900], [98, 80, 42, SZENE3 + 1000]]));
-    spiele($('los'), [0, { opacity: 0, translate: '0px 30px' }], [SZENE3 + 950, { opacity: 0, translate: '0px 30px' }, FEDER], [SZENE3 + 1350, { opacity: 1, translate: '0px 0px' }]);
+    spiele($('aufruf'), [0, weg], [SZENE4 + 450, weg, FEDER], [SZENE4 + 1000, { translate: '0px 0px', rotate: '-4deg', scale: 1 }]);
+    spiele(minikarte, ...[SZENE3 + 3800, SZENE4 + 700].flatMap(t => [[t, { scale: 1 }], [t + 100, { scale: .97 }], [t + 350, { scale: 1 }]]));
+    spiele($('los'), [0, { opacity: 0, translate: '0px 30px' }], [SZENE4 + 950, { opacity: 0, translate: '0px 30px' }, FEDER], [SZENE4 + 1350, { opacity: 1, translate: '0px 0px' }]);
   }
 
   function weiter() {
-    const ziel = [SZENE2, SZENE3, ENDE].find(marke => marke > introZeit() + 1) ?? ENDE;
+    const ziel = MARKEN.find(marke => marke > introZeit() + 1) ?? ENDE;
     laufend.forEach(a => { a.currentTime = ziel; });
   }
 
@@ -633,12 +706,13 @@
   }
 
   intro.addEventListener('click', e => {
-    const fertig = e.target.closest('#ueberspringen') || (e.target.closest('#los') && introZeit() >= SZENE3);
+    if (e.target.closest('#nochmal')) return zeigeIntro();
+    const fertig = e.target.closest('#ueberspringen') || (e.target.closest('#los') && introZeit() >= SZENE4);
     if (fertig) schliesseIntro(); else weiter();
   });
   intro.addEventListener('close', () => {
     if (formular.hidden) return; // Link ungültig oder Einsendeschluss vorbei: gilt nicht als gesehen
-    merke('bingo:intro', true);
+    merke(GESEHEN, true);
     $('stufe1').focus({ preventScroll: true });
   });
   $('erklaerung').addEventListener('click', zeigeIntro);
@@ -646,7 +720,7 @@
   // ---------- Start: Formular ist sofort da, Namen kommen nach ----------
 
   function sperre(grund, istFehler) {
-    formular.hidden = $('erklaerung').hidden = true;
+    formular.hidden = $('erklaerung').hidden = $('timer').hidden = true;
     if (intro.open) intro.close();
     melde(grund, istFehler);
   }
@@ -654,7 +728,8 @@
   (async () => {
     blatt.style.visibility = '';
     if (!code) return sperre('Hier fehlt der Code. Bitte öffne den Link aus der Gruppe.', true);
-    if (!lies('bingo:intro')) {
+    setzeEnde('2026-12-30T23:59:00+01:00'); // Schickt das Sheet einen Einsendeschluss, gilt gleich der.
+    if (!lies(GESEHEN)) {
       try { zeigeIntro(); } catch { if (intro.open) intro.close(); } // Das Intro darf das Formular nie aufhalten.
     }
     const ablage = 'bingo:namen:' + code;
@@ -663,10 +738,11 @@
     zeigeKnopf();
     leereAusgang();
     try {
-      const { namen, offen, anzahl } = await rufe(API + '?' + new URLSearchParams({ code }));
-      if (!offen) return sperre('Der Einsendeschluss ist vorbei. Bis Silvester!');
+      const { namen, offen, anzahl, schluss } = await rufe(API + '?' + new URLSearchParams({ code }));
+      if (!offen) return sperre(VORBEI);
       merke(ablage, namen);
       zeigeNamen(namen);
+      setzeEnde(schluss);
       if (Number.isInteger(anzahl)) { // fehlt, solange im Sheet noch das alte Script läuft
         zaehleRunter(namen.length * PRO_PERSON - anzahl);
         if (!$('meldung').textContent) melde(stand());
