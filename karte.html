@@ -77,7 +77,7 @@
     titel.textContent = 'Bingo für ' + name;
     const gitter = document.createElement('div');
     gitter.className = 'gitter';
-    const texte = [...felder.slice(0, MITTE), 'Prosit Neujahr!', ...felder.slice(MITTE)];
+    const texte = [...felder.slice(0, MITTE), 'Frohes Neues!', ...felder.slice(MITTE)];
     texte.forEach((text, i) => {
       const spielbar = beimTippen && i !== MITTE;
       const feld = document.createElement(spielbar ? 'button' : 'div');
