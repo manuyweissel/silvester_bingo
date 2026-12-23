@@ -112,7 +112,7 @@
       </div>
       <div class="klappe" id="klappe"><div>
         <div class="namen" id="namen"><p>Namen laden …</p></div>
-        <div class="neu" id="neu" hidden>
+        <div class="neu">
           <button type="button" id="fehlt">Name fehlt? Hier anlegen</button>
           <div id="neufeld" hidden>
             <input id="neuname" aria-label="Neuer Name" placeholder="Vor- oder Spitzname" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="next">
@@ -124,7 +124,7 @@
 
     <div class="stufe" id="stufe2">
       <label class="frage" for="text" id="frage">Was passiert an dem Abend?</label>
-      <textarea id="text" rows="3" minlength="3" maxlength="80" required enterkeyhint="send" placeholder="z. B. schläft vor Mitternacht ein"></textarea>
+      <textarea id="text" rows="3" minlength="3" maxlength="80" required enterkeyhint="send" placeholder="z. B. Manú sagt, dass er im Januar in Argentinien ist"></textarea>
       <div class="zaehler" id="zaehler">0 / 80</div>
     </div>
 
@@ -189,8 +189,17 @@
     if (wahl === 'Generell') klappe(false);
   }
 
+  // Ein neuer Name entsteht im Sheet erst zusammen mit der ersten Idee über ihn.
+  const neueNamen = new Set();
+  const schlicht = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''); // wie in Code.gs
+  const gleich = (a, b) => schlicht(a) === schlicht(b);
+  const waehle = name => { [...formular.querySelectorAll('input[name=ueber]')].find(feld => gleich(feld.value, name)).checked = true; };
+
   let gezeigteNamen = [];
-  function zeigeNamen(namen) {
+  function zeigeNamen(liste) {
+    // Die Liste kann eintreffen, wenn schon jemand gewählt oder angelegt ist. Beides bleibt erhalten.
+    const wahl = gewaehlt();
+    const namen = [...liste, ...[...neueNamen].filter(neu => !liste.some(n => gleich(n, neu)))];
     if (JSON.stringify(gezeigteNamen) === JSON.stringify(namen)) return;
     gezeigteNamen = namen;
     $('namen').replaceChildren(...namen.map(name => {
@@ -202,22 +211,19 @@
       kachel.append(feld, schild);
       return kachel;
     }));
+    if (namen.some(n => gleich(n, wahl || ''))) waehle(wahl);
     zeigeWahl();
   }
 
-  // Ein neuer Name entsteht im Sheet erst zusammen mit der ersten Idee über ihn.
-  const neueNamen = new Set();
   const neuerName = () => $('neuname').value.replace(/\s+/g, ' ').trim();
   const pruefeNeu = () => { $('anlegen').disabled = neuerName().length < 2 || !/\p{L}/u.test(neuerName()); };
   function legeAn() {
     const name = neuerName();
-    const schlicht = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''); // wie in Code.gs
-    const gleich = n => schlicht(n) === schlicht(name);
-    if (!['Generell', ...gezeigteNamen].some(gleich)) {
+    if (!['Generell', ...gezeigteNamen].some(n => gleich(n, name))) {
       neueNamen.add(name);
-      zeigeNamen([...gezeigteNamen, name]);
+      zeigeNamen(gezeigteNamen);
     }
-    [...formular.querySelectorAll('input[name=ueber]')].find(feld => gleich(feld.value)).checked = true;
+    waehle(name);
     $('neuname').value = '';
     pruefeNeu();
     $('neufeld').hidden = true;
@@ -357,11 +363,10 @@
     zeigeKnopf();
     leereAusgang();
     try {
-      const { namen, offen, neueNamen: anlegbar } = await rufe(API + '?' + new URLSearchParams({ code }));
+      const { namen, offen } = await rufe(API + '?' + new URLSearchParams({ code }));
       if (!offen) return sperre('Der Einsendeschluss ist vorbei. Bis Silvester!');
       merke(ablage, namen);
       zeigeNamen(namen);
-      $('neu').hidden = !anlegbar; // Erst zeigen, wenn das Script im Sheet neue Namen annimmt.
     } catch (fehler) {
       if (fehler.abgelehnt) sperre('Der Link ist ungültig. Bitte nimm den Link aus der Gruppe.', true);
       else if (!gemerkt) melde('Die Namen konnten nicht geladen werden. Bitte lade die Seite neu.', true);
