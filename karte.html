@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Silvester-Bingo</title>
+<style>
+  :root { --grund: #12403c; --papier: #fff8e7; --tinte: #1d2420; --stempel: #ff8a8f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 4px; background: var(--grund); color: var(--tinte); font: 16px/1.4 system-ui, sans-serif; }
+  #meldung { min-height: 1.4em; margin: 6px 0 10px; text-align: center; color: var(--papier); font-weight: 600; }
+  #meldung.bingo { font: 700 34px/1.2 Rockwell, "Roboto Slab", Georgia, serif; }
+  .karte { max-width: 720px; margin: 0 auto 24px; background: var(--papier); border-radius: 6px; padding: 12px 4px 4px; }
+  h1 { margin: 0 0 10px; text-align: center; font: 700 24px/1.15 Rockwell, "Roboto Slab", Georgia, serif; overflow-wrap: anywhere; }
+  .gitter {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(15.5vh, auto);
+    border: 1px solid var(--tinte);
+  }
+  .feld {
+    display: grid; place-items: center; padding: 2px; margin: 0; border: 1px solid var(--tinte); border-radius: 0;
+    background: none; color: inherit; text-align: center; font: 500 clamp(10.5px, 2.9vw, 16px)/1.2 system-ui, sans-serif;
+    -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; cursor: pointer; touch-action: manipulation;
+  }
+  .feld > span { min-width: 0; max-width: 100%; }
+  .feld[aria-pressed="true"], .frei { background: radial-gradient(circle closest-side, var(--stempel) 92%, transparent 95%); }
+  .frei { font-weight: 700; cursor: default; }
+  .feld:focus-visible { outline: 3px solid #2a7de1; outline-offset: -3px; }
+
+  @page { size: A4 portrait; margin: 12mm; }
+  @media print {
+    body { padding: 0; background: none; color: #000; }
+    #meldung { display: none; }
+    .karte { max-width: none; margin: 0; padding: 0; background: none; }
+    .karte + .karte { break-before: page; }
+    h1 { font-size: 30pt; margin-bottom: 8mm; }
+    .gitter { grid-auto-rows: 48mm; border-width: 1.5pt; }
+    .feld { font-size: 12.5pt; padding: 1.5mm; }
+    .feld, .feld[aria-pressed="true"] { background: none; }
+  }
+</style>
+</head>
+<body>
+<p id="meldung" role="status">Lädt …</p>
+<div id="karten"></div>
+
+<script src="config.js"></script>
+<script>
+  const MITTE = 12;
+  const parameter = new URLSearchParams(location.hash.slice(1));
+  const meldung = document.getElementById('meldung');
+
+  const reihe = [0, 1, 2, 3, 4];
+  const LINIEN = [
+    ...reihe.map(z => reihe.map(s => z * 5 + s)),
+    ...reihe.map(s => reihe.map(z => z * 5 + s)),
+    reihe.map(i => i * 6),
+    reihe.map(i => i * 4 + 4),
+  ];
+
+  function melde(text, klasse = '') {
+    meldung.textContent = text;
+    meldung.className = klasse;
+  }
+
+  function lies(schluessel) {
+    try { return JSON.parse(localStorage.getItem(schluessel)); } catch { return null; }
+  }
+  function merke(schluessel, wert) {
+    try { localStorage.setItem(schluessel, JSON.stringify(wert)); } catch { /* privater Modus: geht nur bis zum Neuladen */ }
+  }
+
+  function baueKarte({ name, felder }, beimTippen) {
+    const karte = document.createElement('section');
+    karte.className = 'karte';
+    const titel = document.createElement('h1');
+    titel.textContent = 'Bingo für ' + name;
+    const gitter = document.createElement('div');
+    gitter.className = 'gitter';
+    const texte = [...felder.slice(0, MITTE), 'Prosit Neujahr!', ...felder.slice(MITTE)];
+    texte.forEach((text, i) => {
+      const spielbar = beimTippen && i !== MITTE;
+      const feld = document.createElement(spielbar ? 'button' : 'div');
+      feld.className = i === MITTE ? 'feld frei' : 'feld';
+      const inhalt = document.createElement('span');
+      inhalt.textContent = text;
+      feld.append(inhalt);
+      if (spielbar) feld.addEventListener('click', () => beimTippen(i));
+      gitter.append(feld);
+    });
+    karte.append(titel, gitter);
+    return karte;
+  }
+
+  function zeigeSpielkarte(schluessel, daten) {
+    const ablage = 'marken:' + schluessel;
+    const marken = new Set(lies(ablage) || []);
+    const karte = baueKarte(daten, i => {
+      marken.has(i) ? marken.delete(i) : marken.add(i);
+      merke(ablage, [...marken]);
+      aktualisiere();
+    });
+    const felder = karte.querySelectorAll('.feld');
+
+    function aktualisiere() {
+      felder.forEach((f, i) => { if (i !== MITTE) f.setAttribute('aria-pressed', marken.has(i)); });
+      const bingos = LINIEN.filter(l => l.every(i => i === MITTE || marken.has(i))).length;
+      if (bingos) melde(bingos === 1 ? 'Bingo!' : bingos + '× Bingo!', 'bingo');
+      else melde('Tippe an, was passiert ist.');
+    }
+
+    document.getElementById('karten').replaceChildren(karte);
+    aktualisiere();
+  }
+
+  async function hole(abfrage) {
+    let daten;
+    try {
+      daten = await (await fetch(API + '?' + new URLSearchParams(abfrage))).json();
+    } catch {
+      throw new Error('Keine Verbindung. Bitte lade die Seite gleich noch einmal.');
+    }
+    if (daten.fehler) throw new Error(daten.fehler);
+    return daten;
+  }
+
+  (async () => {
+    const schluessel = parameter.get('karte');
+    const druck = parameter.get('druck');
+    try {
+      if (schluessel) {
+        const gemerkt = lies('karte:' + schluessel);
+        if (gemerkt) zeigeSpielkarte(schluessel, gemerkt);
+        try {
+          const daten = await hole({ karte: schluessel });
+          merke('karte:' + schluessel, daten);
+          if (JSON.stringify(daten) !== JSON.stringify(gemerkt)) zeigeSpielkarte(schluessel, daten);
+        } catch (fehler) {
+          if (!gemerkt) throw fehler; // Ohne Netz reicht die gemerkte Karte.
+        }
+      } else if (druck) {
+        const { karten } = await hole({ druck });
+        document.getElementById('karten').replaceChildren(...karten.map(k => baueKarte(k)));
+        melde(karten.length ? karten.length + ' Karten. Drucken mit Strg+P.' : 'Es gibt noch keine Karten.');
+      } else {
+        melde('Hier fehlt der Schlüssel. Bitte öffne deinen persönlichen Link.');
+      }
+    } catch (fehler) {
+      melde(fehler.message);
+    }
+  })();
+
+  addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>

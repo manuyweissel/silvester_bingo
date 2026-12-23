@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Silvester-Bingo: Ideen sammeln</title>
+<style>
+  :root { --grund: #12403c; --papier: #fff8e7; --tinte: #1d2420; --stempel: #c9344a; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px 16px; display: grid; place-items: center;
+    background: var(--grund); color: var(--tinte); font: 17px/1.5 system-ui, sans-serif;
+  }
+  main { width: 100%; max-width: 460px; background: var(--papier); border-radius: 6px; padding: 28px 24px; }
+  h1 { margin: 0 0 8px; font: 700 32px/1.1 Rockwell, "Roboto Slab", Georgia, serif; }
+  p { margin: 0 0 20px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  select, textarea {
+    width: 100%; padding: 12px; margin-bottom: 20px; font: inherit; color: inherit;
+    background: #fff; border: 1.5px solid var(--tinte); border-radius: 4px;
+  }
+  textarea { margin-bottom: 4px; resize: vertical; }
+  .zaehler { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; margin-bottom: 16px; }
+  button {
+    width: 100%; padding: 14px; font: inherit; font-weight: 700; color: #fff;
+    background: var(--stempel); border: 0; border-radius: 4px; cursor: pointer;
+  }
+  button:disabled { opacity: .55; cursor: wait; }
+  :focus-visible { outline: 3px solid #2a7de1; outline-offset: 2px; }
+  #meldung { margin: 16px 0 0; font-weight: 600; }
+  #meldung:empty { display: none; }
+  #meldung.fehler { color: #a3182c; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Silvester-Bingo</h1>
+  <p>Was könnte an dem Abend passieren? Schick so viele Ideen, wie du willst. Es wird nicht gespeichert, von wem sie kommen.</p>
+
+  <form id="formular" hidden>
+    <label for="ueber">Um wen geht es?</label>
+    <select id="ueber" required>
+      <option value="">Bitte wählen</option>
+      <option>Generell</option>
+    </select>
+
+    <label for="text">Deine Idee</label>
+    <textarea id="text" rows="3" minlength="3" maxlength="80" required placeholder="z. B. schläft vor Mitternacht ein"></textarea>
+    <div class="zaehler" id="zaehler">0 / 80</div>
+
+    <button id="senden">Idee abschicken</button>
+  </form>
+
+  <p id="meldung" role="status">Lädt …</p>
+</main>
+
+<script src="config.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const code = new URLSearchParams(location.hash.slice(1)).get('code') || '';
+
+  function melde(text, istFehler = false) {
+    $('meldung').textContent = text;
+    $('meldung').className = istFehler ? 'fehler' : '';
+  }
+
+  async function rufe(url, optionen) {
+    let daten;
+    try {
+      daten = await (await fetch(url, optionen)).json();
+    } catch {
+      throw new Error('Keine Verbindung. Bitte versuch es gleich noch einmal.');
+    }
+    if (daten.fehler) throw new Error(daten.fehler);
+    return daten;
+  }
+
+  const zaehle = () => { $('zaehler').textContent = $('text').value.length + ' / 80'; };
+  $('text').addEventListener('input', zaehle);
+
+  $('formular').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('senden').disabled = true;
+    melde('Wird gesendet …');
+    try {
+      // Text-Body ohne eigenen Content-Type: Apps Script beantwortet keine CORS-Vorabfragen.
+      await rufe(API, { method: 'POST', body: JSON.stringify({ code, ueber: $('ueber').value, text: $('text').value }) });
+      $('formular').reset();
+      zaehle();
+      melde('Gespeichert, danke! Fällt dir noch etwas ein?');
+    } catch (fehler) {
+      melde(fehler.message, true);
+    }
+    $('senden').disabled = false;
+  });
+
+  (async () => {
+    if (!code) return melde('Hier fehlt der Code. Bitte öffne den Link aus der Gruppe.', true);
+    try {
+      const { namen, offen } = await rufe(API + '?' + new URLSearchParams({ code }));
+      if (!offen) return melde('Der Einsendeschluss ist vorbei. Bis Silvester!');
+      $('ueber').append(...namen.map(n => new Option(n, n)));
+      $('formular').hidden = false;
+      melde('');
+    } catch (fehler) {
+      melde(fehler.message, true);
+    }
+  })();
+
+  addEventListener('hashchange', () => location.reload());
+</script>
+</body>
+</html>
