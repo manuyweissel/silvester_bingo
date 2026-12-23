@@ -126,6 +126,10 @@ function leseNamen() {
   return zeilen('Namen').map(z => z[0]).filter(Boolean);
 }
 
+function leseIdeen() {
+  return zeilen('Ideen').filter(z => z[1]).map(z => ({ ueber: z[0] || GENERELL, text: z[1] }));
+}
+
 function leseEinstellungen() {
   const t = tab('Einstellungen');
   return {
@@ -164,7 +168,7 @@ function doGet(e) {
       const einstellungen = leseEinstellungen();
       if (p.druck && p.druck === einstellungen.druck) return { karten: zeilen('Karten').filter(z => z[1]).map(alsKarte) };
       if (p.code && p.code === einstellungen.gruppe) {
-        return { namen: leseNamen(), offen: istOffen(einstellungen, new Date()), neueNamen: true };
+        return { namen: leseNamen(), offen: istOffen(einstellungen, new Date()), neueNamen: true, anzahl: leseIdeen().length };
       }
     }
     throw new Error('Der Link ist ungültig.');
@@ -239,8 +243,7 @@ function kartenErzeugen() {
 
   let karten;
   try {
-    const ideen = zeilen('Ideen').filter(z => z[1]).map(z => ({ ueber: z[0] || GENERELL, text: z[1] }));
-    karten = zieheKarten(ideen, leseNamen());
+    karten = zieheKarten(leseIdeen(), leseNamen());
   } catch (e) {
     ui.alert('Karten wurden nicht erzeugt', e.message, ui.ButtonSet.OK);
     return;

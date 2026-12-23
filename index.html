@@ -142,7 +142,7 @@
     background: radial-gradient(circle closest-side, #ff8a8f 92%, transparent 95%);
   }
   .aufruf {
-    position: relative; width: max-content; margin: calc(var(--karte) * -.13) auto 0; padding: 8px 18px; rotate: -4deg;
+    position: relative; width: max-content; margin: calc(var(--karte) * -.13) auto 0; white-space: pre-line; padding: 8px 18px; rotate: -4deg;
     font: 700 25px/1.15 Rockwell, "Roboto Slab", Georgia, serif; text-align: center;
     color: var(--stempel); background: #fff; border: 3px solid; border-radius: 8px;
   }
@@ -348,6 +348,17 @@
     if (e.target === text) { formular.dataset.stufe = 2; klappe(false); }
   });
 
+  // ---------- Zähler ----------
+
+  const PRO_PERSON = 5; // Ziel: so viele Ideen pro Name im Sheet
+  let fehlend = null; // unbekannt, bis das Sheet geantwortet hat
+
+  function zaehleRunter(neu) {
+    fehlend = neu;
+    $('aufruf').textContent = neu > 1 ? 'Es fehlen noch\n' + neu + ' Ideen!' : neu === 1 ? 'Es fehlt noch\n1 Idee!' : 'Fehlen nur noch\ndeine Ideen!';
+  }
+  const stand = () => fehlend > 1 ? 'Es fehlen noch ' + fehlend + ' Ideen.' : fehlend === 1 ? 'Es fehlt noch 1 Idee.' : 'Ziel geschafft, mehr geht trotzdem!';
+
   // ---------- Absenden ----------
   // Apps Script braucht 1 bis 3 Sekunden. Deshalb wird das Formular sofort frei und die Idee geht im
   // Hintergrund raus. "Gespeichert" steht trotzdem erst da, wenn das Sheet es bestätigt hat.
@@ -366,7 +377,8 @@
     geradeFertig = true;
     clearTimeout(fertigUhr);
     fertigUhr = setTimeout(() => { geradeFertig = false; zeigeKnopf(); }, 2500);
-    melde('Gespeichert, danke! Fällt dir noch etwas ein?');
+    if (fehlend !== null) zaehleRunter(fehlend - 1);
+    melde('Gespeichert, danke! ' + (fehlend === null ? 'Fällt dir noch etwas ein?' : stand()));
     if (ruhig.matches) return;
     $('blatt').animate([{ scale: 1 }, { scale: 1.025 }, { scale: 1 }], { duration: 380, easing: 'ease-out' });
     senden.animate(
@@ -593,10 +605,14 @@
     zeigeKnopf();
     leereAusgang();
     try {
-      const { namen, offen } = await rufe(API + '?' + new URLSearchParams({ code }));
+      const { namen, offen, anzahl } = await rufe(API + '?' + new URLSearchParams({ code }));
       if (!offen) return sperre('Der Einsendeschluss ist vorbei. Bis Silvester!');
       merke(ablage, namen);
       zeigeNamen(namen);
+      if (Number.isInteger(anzahl)) { // fehlt, solange im Sheet noch das alte Script läuft
+        zaehleRunter(namen.length * PRO_PERSON - anzahl);
+        if (!$('meldung').textContent) melde(stand());
+      }
     } catch (fehler) {
       if (fehler.abgelehnt) sperre('Der Link ist ungültig. Bitte nimm den Link aus der Gruppe.', true);
       else if (!gemerkt) melde('Die Namen konnten nicht geladen werden. Bitte lade die Seite neu.', true);
