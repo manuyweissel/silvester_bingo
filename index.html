@@ -129,6 +129,13 @@
   #meldung b { font-size: 1.7em; color: var(--stempel); }
   #meldung.fehler { color: #a3182c; }
 
+  /* ---------- Easter Egg ---------- */
+  /* Das Polster macht das Wort leichter zu treffen, der Außenabstand hält den Text an seinem Platz. */
+  .abend { display: inline-block; margin: -10px -6px; padding: 10px 6px; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  #foto { padding: 12px 12px 40px; border: 0; outline: 0; overflow: visible; rotate: -4deg; background: var(--papier); box-shadow: 0 12px 40px rgb(0 0 0 / .5); cursor: pointer; }
+  #foto::backdrop { background: rgb(13 27 48 / .85); }
+  #foto img { display: block; max-width: min(76vw, 400px); max-height: 68vh; max-height: 68dvh; }
+
   /* ---------- Intro: Hier steht das fertige Endbild. Das Script spielt nur den Weg dorthin ab. ---------- */
   #intro {
     width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0 16px 16px; border: 0;
@@ -215,7 +222,9 @@
     #los { position: sticky; z-index: 1; bottom: 0; }
     .zettel span { inset-block: -7px; font-size: 14px; }
   }
+  @keyframes foto { from { opacity: 0; scale: .2; rotate: -50deg; } }
   @media (prefers-reduced-motion: no-preference) {
+    #foto[open] { animation: foto .5s var(--feder); }
     .satz { grid-area: 1 / 1; }
     .satz:not(:last-child) { opacity: 0; }
     .nurtext { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -240,7 +249,7 @@
     <h1>Silvester-Bingo</h1>
     <button type="button" id="erklaerung" aria-label="Wie funktioniert das Bingo?">?</button>
   </div>
-  <p>Was könnte an dem Abend passieren? Es wird nicht gespeichert, von wem die Ideen kommen.</p>
+  <p>Was könnte an dem <span class="abend">Abend</span> passieren? Es wird nicht gespeichert, von wem die Ideen kommen.</p>
 
   <form id="formular" data-stufe="1">
     <fieldset class="stufe" id="stufe1" tabindex="-1">
@@ -262,7 +271,7 @@
     </fieldset>
 
     <div class="stufe" id="stufe2">
-      <label class="frage" for="text" id="frage">Was passiert an dem Abend?</label>
+      <label class="frage" for="text"><span id="frage">Was passiert</span> an dem <span class="abend">Abend?</span></label>
       <textarea id="text" rows="3" minlength="3" maxlength="80" required enterkeyhint="send" placeholder="z. B. Manú sagt, dass er im Januar in Argentinien ist"></textarea>
       <div class="zaehler" id="zaehler">0 / 80</div>
     </div>
@@ -302,6 +311,8 @@
     <button type="button" id="los">Ideen eintragen</button>
   </div>
 </dialog>
+
+<dialog id="foto" aria-label="Überraschung"><img alt="Zwei Leute machen nachts ein Selfie und schneiden Grimassen"></dialog>
 
 <script src="config.js"></script>
 <script>
@@ -350,7 +361,7 @@
     const name = wahl && wahl !== 'Generell' ? wahl : '';
     $('wer').textContent = name || 'Eine Person';
     person.classList.toggle('gewaehlt', !!name);
-    $('frage').textContent = name ? 'Was macht ' + name + ' an dem Abend?' : 'Was passiert an dem Abend?';
+    $('frage').textContent = name ? 'Was macht ' + name : 'Was passiert';
     if (wahl === 'Generell') klappe(false);
   }
 
@@ -433,6 +444,21 @@
     flug.onfinish = flug.oncancel = () => rakete.remove();
     return flug;
   });
+
+  // ---------- Easter Egg: dreimal auf "Abend" tippen ----------
+
+  const foto = $('foto'), bild = foto.firstElementChild;
+  let getippt = 0; // selbst gezählt, weil e.detail auf Handys immer 1 ist
+  document.querySelectorAll('.abend').forEach(wort => wort.addEventListener('click', async e => {
+    e.preventDefault(); // sonst springt der Cursor ins Textfeld und die Tastatur geht auf
+    bild.src ||= 'foto.jpg'; // lädt erst beim ersten Tippen
+    if (++getippt % 3) return;
+    try { await bild.decode(); } catch { return; } // ohne Netz passiert einfach nichts
+    if (foto.open) return; // langsames Netz, und es wurde weitergetippt
+    foto.showModal();
+    if (!ruhig.matches) zuende(foto, [[2, 20, 60, 250], [99, 7, 72, 400], [4, 90, 66, 550], [97, 84, 56, 700]]);
+  }));
+  foto.addEventListener('click', () => foto.close());
 
   // ---------- Zähler ----------
 
@@ -549,7 +575,7 @@
   const gummi = weg => { const h = innerHeight; return (1 - 1 / (weg * 0.35 / h + 1)) * h; };
 
   addEventListener('touchstart', e => {
-    anker = e.touches.length === 1 && e.target !== text && !ruhig.matches && !intro.open ? e.touches[0].clientY : null;
+    anker = e.touches.length === 1 && e.target !== text && !ruhig.matches && !document.querySelector('dialog[open]') ? e.touches[0].clientY : null;
   }, { passive: true });
   addEventListener('touchmove', e => {
     if (anker === null) return;
