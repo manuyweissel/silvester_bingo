@@ -168,7 +168,7 @@
   .platz.leer { border-color: var(--stempel); background: var(--rosa); }
   .zettel, .mitte { position: relative; display: grid; place-items: center; }
   .zettel { background: #fff; border: 1.5px solid var(--tinte); border-radius: 5px; }
-  .zettel svg { position: relative; width: 62%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .zettel svg { width: 62%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .zettel span {
     position: absolute; inset: -1.5px auto -1.5px calc(100% - 3px); display: grid; align-items: center; padding: 0 14px 0 8px;
     font-size: clamp(13px, 4.1vw, 16px); font-weight: 600; line-height: 1.2; white-space: pre; opacity: 0;
@@ -177,7 +177,8 @@
   .mitte { font-size: calc(var(--karte) * .036); font-weight: 700; line-height: 1.2; text-align: center; }
   .mitte, .marke { background: radial-gradient(circle closest-side, #ff8a8f 92%, transparent 95%); } /* wie auf der echten Handykarte */
   /* Diese drei gibt es nur in Szene 3. */
-  .marke { position: absolute; inset: 0; opacity: 0; }
+  .marke { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; }
+  .zettel .marke svg { stroke-width: 3.2; }
   .reihe {
     width: calc(500% + 20px); border-radius: 5px; opacity: 0;
     outline: 4px solid var(--gold); outline-offset: 1px; box-shadow: 0 0 20px 6px var(--gold);
@@ -288,10 +289,10 @@
       <button type="button" id="nochmal">Nochmal</button>
     </div>
     <div class="saetze">
-      <p class="satz maske"><b>Bingo mal anders</b>Statt Zahlen zählt, was bei uns an Silvester passiert.<span class="nurtext">
+      <p class="satz maske"><b>Social Bingo</b>Auf deiner Karte steht, was bei uns an Silvester passieren könnte.<span class="nurtext">
         Zum Beispiel: Jemand macht einen Klimmzug, jemand lässt Kippe fallen oder der Sekt ist leer.</span></p>
       <p class="satz maske"><b>Jeder schickt Ideen ein</b>Daraus wird bis Silvester für jeden eine eigene Karte.</p>
-      <p class="satz maske"><b>Passiert etwas davon, kreuzt du es an</b>Fünf in einer Reihe: Bingo!</p>
+      <p class="satz maske"><b>Wenn’s zutrifft, wird’s abgehakt</b>Fünf in einer Reihe: Bingo!</p>
       <p class="satz maske"><b>Jetzt du!</b>Was könnte bei uns passieren? <span id="bitte"></span></p>
     </div>
     <div class="kartenplatz">
@@ -598,7 +599,8 @@
   const belegt = [12, ...ZETTEL.map(z => z[0])];
   const plaetze = Array.from({ length: 25 }, (_, i) => lege(belegt.includes(i) ? 'platz' : 'platz leer', i));
   const zettel = ZETTEL.map(([feld, pfad, worte]) => lege('zettel', feld,
-    (worte ? '<i class="marke"></i>' : '') + '<svg viewBox="0 0 24 24"><path d="' + pfad + '"/></svg>' + (worte ? '<span>' + worte + '</span>' : '')));
+    '<svg viewBox="0 0 24 24"><path d="' + pfad + '"/></svg>'
+    + (worte ? '<span>' + worte + '</span><i class="marke"><svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg></i>' : '')));
   zettel[0].style.zIndex = 1; // Sein Text klappt in Szene 3 über die Felder daneben.
   const mitte = lege('mitte', 12, 'Frohes Neues!'), reihe = lege('reihe', 10), bingo = lege('bingo', 15, 'Bingo!');
 
@@ -661,7 +663,7 @@
         [SZENE2 + 900 + i * 40, nach(kreis(grad, radius), kipp, 1.25), SANFT],
         [SZENE2 + 1750 + i * 110, nach(kreis(grad + 60, radius), -kipp, 1.25), FEDER],
         [SZENE2 + 2250 + i * 110, imFeld]);
-      // Der erste wird in Szene 3 noch einmal groß, damit man sieht, was da angekreuzt wird.
+      // Der erste wird in Szene 3 noch einmal groß, damit man sieht, was da abgehakt wird.
       if (!i) ablauf.push([SZENE3 + 900, imFeld, FEDER], [SZENE3 + 1250, { ...imFeld, scale: 1.3 }], [SZENE3 + 2350, { ...imFeld, scale: 1.3 }, WEICH], [SZENE3 + 2650, imFeld]);
       spiele(teil, ...ablauf);
     });
@@ -680,7 +682,7 @@
     });
     spiele(mitte, [0, { opacity: 0, scale: 2.4 }], [SZENE2 + 3000, { opacity: 0, scale: 2.4 }, FEDER], [SZENE2 + 3300, { opacity: 1, scale: 1 }]);
 
-    // Spielzug: ankreuzen, bis die Reihe voll ist, dann Bingo und Feuerwerk. Mit Szene 4 verschwindet das wieder.
+    // Spielzug: abhaken, bis die Reihe voll ist, dann Bingo und Feuerwerk. Mit Szene 4 verschwindet das wieder.
     const lande = (teil, ab, von) => spiele(teil, [0, { opacity: 0, scale: von }], [ab, { opacity: 0, scale: von }, FEDER],
       [ab + 350, { opacity: 1, scale: 1 }], [SZENE4, { opacity: 1, scale: 1 }], [SZENE4 + 250, { opacity: 0, scale: 1 }]);
     minikarte.querySelectorAll('.marke').forEach((marke, i) => lande(marke, SZENE3 + (i ? 2550 + i * 250 : 1900), 2.4));
