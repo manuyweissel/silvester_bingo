@@ -4,15 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d1b30">
 <title>Silvester-Bingo: Ideen sammeln</title>
 <style>
   /* Als Zahl registriert, damit sich die Masken weich animieren lassen. */
   @property --auf { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 
   :root {
-    --grund: #12403c; --papier: #fff8e7; --tinte: #1d2420; --stempel: #c9344a;
+    --grund: #12403c; --nacht: #0d1b30; --papier: #fff8e7; --tinte: #1d2420; --stempel: #c9344a; --gold: #e8b145;
     --blass: rgb(29 36 32 / .35); --rosa: rgb(201 52 74 / .1);
     --weich: cubic-bezier(.2, .8, .2, 1); --feder: cubic-bezier(.2, 1.4, .4, 1);
+
+    /* Die Strahlen vom Feuerwerk-Symbol auf der Karte, dazwischen kürzere und Funken. Farbe wie --gold. */
+    --feuerwerk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8b145' stroke-width='.55' stroke-linecap='round'%3E%3Cg transform='rotate(11 12 12)'%3E%3Cpath id='s' d='M12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21M5.6 5.6l3.2 3.2M15.2 15.2l3.2 3.2M18.4 5.6l-3.2 3.2M8.8 15.2l-3.2 3.2'/%3E%3Cg transform='rotate(22.5 12 12)'%3E%3Cuse href='%23s' transform='matrix(.78 0 0 .78 2.64 2.64)'/%3E%3Cg stroke-width='.9'%3E%3Ccircle cx='12' cy='12' r='10.8' stroke-dasharray='.01 8.472'/%3E%3Ccircle cx='12' cy='12' r='2.2' stroke-dasharray='.01 1.718'/%3E%3C/g%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    --funken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='430' stroke='%23e8b145' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath stroke-width='2.8' d='M169 81h.01M206 337h.01M28 41h.01M278 52h.01'/%3E%3Cpath d='M33 263h.01M113 23h.01M218 39h.01M286 221h.01M67 118h.01M326 325h.01'/%3E%3Cpath stroke='%23fff8e7' stroke-opacity='.55' d='M152 218h.01M161 290h.01M331 100h.01M284 368h.01M34 320h.01M109 258h.01M189 157h.01'/%3E%3C/svg%3E");
+    /* Die beiden mit calc() liegen neben der Mitte und sind deshalb nur auf breiten Bildschirmen zu sehen. */
+    --himmel: var(--feuerwerk) left -60px top 68% / 170px no-repeat, var(--feuerwerk) right -50px top 86% / 150px no-repeat,
+      var(--feuerwerk) calc(50% - 420px) 14% / 230px no-repeat, var(--feuerwerk) calc(50% + 430px) 28% / 180px no-repeat,
+      linear-gradient(var(--nacht), var(--grund));
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
@@ -21,17 +30,26 @@
     margin: 0; min-height: 100vh; min-height: 100dvh; padding: 16px; display: grid; place-items: center;
     background: var(--grund); color: var(--tinte); font: 17px/1.45 system-ui, sans-serif;
   }
+  /* Fest, damit der Himmel stehen bleibt, wenn das Blatt länger wird oder am Gummiband hängt. */
+  body::before { content: ""; position: fixed; z-index: -1; inset: 0; background: var(--funken), var(--himmel); }
   main {
-    width: 100%; max-width: 460px; background: var(--papier); border-radius: 8px; padding: 24px 20px;
+    width: 100%; max-width: 460px; border-radius: 8px; padding: 24px 20px;
+    isolation: isolate; background: var(--papier);
+    box-shadow: inset 0 0 0 6px var(--papier), inset 0 0 0 7.5px var(--gold);
     transition: transform .55s var(--feder);
   }
   main.gezogen { transition: none; }
-  h1, #introtitel { margin: 0; padding-bottom: 6px; font: 700 32px/1.1 Rockwell, "Roboto Slab", Georgia, serif; }
+  h1, #introtitel { margin: 0; padding-bottom: 6px; font: 700 clamp(26px, 8vw, 32px)/1.1 Rockwell, "Roboto Slab", Georgia, serif; }
   p { margin: 0 0 20px; }
   .kopf { display: flex; align-items: center; justify-content: space-between; margin-top: -6px; }
   #erklaerung {
-    width: 48px; height: 48px; font: inherit; font-size: 20px; font-weight: 700; color: inherit;
-    background: none; border: 1.5px solid var(--tinte); border-radius: 50%; cursor: pointer;
+    position: relative; width: 48px; height: 48px; font: inherit; font-size: 20px; font-weight: 700; color: inherit;
+    background: var(--papier); border: 1.5px solid var(--tinte); border-radius: 50%; cursor: pointer;
+  }
+  /* Das "?" ist der Kern eines Feuerwerks. */
+  #erklaerung::before {
+    content: ""; position: absolute; z-index: -1; inset: -32px; pointer-events: none;
+    background: var(--feuerwerk) center / contain no-repeat; mask-image: linear-gradient(#000 70%, transparent 84%);
   }
 
   /* Fokus: Der aktive Schritt steht im Licht, der andere tritt zurück. Beide bleiben bedienbar. */
@@ -50,6 +68,9 @@
     transition: background-color .15s, color .15s, transform .2s var(--feder);
   }
   .kachel input:checked + span, #person.gewaehlt { background: var(--grund); color: var(--papier); }
+  .wahl > .kachel span, #person { align-content: center; gap: 2px; min-height: 76px; }
+  .wahl svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .wahl input:checked + span svg, .gewaehlt svg { stroke: var(--gold); }
   .kachel input:active + span, #person:active, #senden:active, #los:active { transform: scale(.96); }
   .kachel input:focus-visible + span, button:focus-visible, textarea:focus-visible, .neu input:focus-visible { outline: 3px solid #2a7de1; outline-offset: 2px; }
 
@@ -80,7 +101,7 @@
 
   #senden, #los {
     display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px;
-    font: inherit; font-size: 19px; font-weight: 700; color: #fff; background: var(--stempel);
+    position: relative; font: inherit; font-size: 19px; font-weight: 700; color: #fff; background: var(--stempel);
     border: 0; border-radius: 8px; cursor: pointer; touch-action: manipulation; transition: transform .2s var(--feder);
   }
   /* Symbole liegen übereinander und blenden mit Unschärfe ineinander. */
@@ -96,16 +117,20 @@
   .sendet { animation: drehen .8s linear infinite; }
   @keyframes drehen { to { rotate: 1turn; } }
 
-  #meldung { min-height: 2.9em; margin: 14px 0 0; font-weight: 600; }
+  #meldung { min-height: 3.3em; margin: 14px 0 0; font-weight: 600; white-space: pre-line; }
+  #meldung b, .aufruf b { font: 700 2em/.9 Rockwell, "Roboto Slab", Georgia, serif; }
+  #meldung b { font-size: 1.7em; color: var(--stempel); }
   #meldung.fehler { color: #a3182c; }
 
   /* ---------- Intro: Hier steht das fertige Endbild. Das Script spielt nur den Weg dorthin ab. ---------- */
   #intro {
     width: 100%; height: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0 16px 16px; border: 0;
-    overflow: hidden; background: var(--grund); color: var(--papier); font-size: 19px; line-height: 1.4;
+    overflow: hidden; background: var(--himmel); color: var(--papier); font-size: 19px; line-height: 1.4;
     cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none;
   }
   #intro[open] { display: grid; place-items: center; }
+  /* Die Punkte beginnen erst unter dem Text, sonst sehen sie dort aus wie Satzzeichen. */
+  #intro::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--funken); mask-image: linear-gradient(transparent 30%, #000 42%); }
   #intro :focus-visible { outline-color: var(--papier); }
   .buehne {
     --karte: clamp(170px, min(84vw, 100dvh - 340px), 380px);
@@ -125,7 +150,7 @@
     position: relative; display: grid; grid-template: repeat(5, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr)); gap: 5px;
     aspect-ratio: 1; padding: 10px; color: var(--tinte);
   }
-  .papier { position: absolute; inset: 0; background: var(--papier); border-radius: 8px; }
+  .papier { position: absolute; inset: 0; background: var(--papier); border-radius: 8px; box-shadow: inset 0 0 0 4px var(--papier), inset 0 0 0 5.5px var(--gold); }
   /* Gestrichelt = fehlt noch, durchgezogen = ist da. Wie beim Knopf "Name fehlt?". */
   .platz { position: relative; border: 1.5px dashed var(--blass); border-radius: 5px; }
   .platz.leer { border-color: var(--stempel); background: var(--rosa); }
@@ -140,6 +165,12 @@
   .mitte {
     font-size: calc(var(--karte) * .036); font-weight: 700; line-height: 1.2; text-align: center;
     background: radial-gradient(circle closest-side, #ff8a8f 92%, transparent 95%);
+  }
+  /* Ein Feuerwerk ist nur sichtbar, solange zuende() es laufen lässt. Es verglüht per Maske von innen nach außen. */
+  .rakete {
+    --auf: 0%; position: absolute; aspect-ratio: 1; translate: -50% -50%; opacity: 0; pointer-events: none;
+    background: var(--feuerwerk) center / contain no-repeat;
+    mask-image: radial-gradient(circle closest-side, transparent calc(var(--auf) - 30%), #000 var(--auf));
   }
   .aufruf {
     position: relative; width: max-content; margin: calc(var(--karte) * -.13) auto 0; white-space: pre-line; padding: 8px 18px; rotate: -4deg;
@@ -156,6 +187,11 @@
   ::view-transition-old(blatt) { animation-duration: .15s; }
   ::view-transition-new(blatt) { animation-duration: .3s; animation-delay: .1s; animation-fill-mode: both; }
 
+  /* Querformat: Die Karte wird nicht kleiner als 170px. Der Knopf bleibt dann am unteren Rand stehen, sonst läge er außerhalb. */
+  @media (max-height: 510px) {
+    #intro { overflow-y: auto; }
+    #los { position: sticky; z-index: 1; bottom: 0; }
+  }
   @media (prefers-reduced-motion: no-preference) {
     .saetze p { grid-area: 1 / 1; }
     #satz1 { opacity: 0; }
@@ -185,8 +221,8 @@
     <fieldset class="stufe" id="stufe1" tabindex="-1">
       <legend>Um wen geht es?</legend>
       <div class="wahl">
-        <label class="kachel"><input type="radio" name="ueber" value="Generell" required><span>Generell</span></label>
-        <button type="button" id="person" aria-expanded="false" aria-controls="klappe">Eine Person</button>
+        <label class="kachel"><input type="radio" name="ueber" value="Generell" required><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 8a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0zM6.2 20a5.8 5.8 0 0 1 11.6 0M6 7.6a2.4 2.4 0 1 0 .4 4.7M1.8 18.2A4.6 4.6 0 0 1 5 14.6M18 7.6a2.4 2.4 0 1 1-.4 4.7M22.2 18.2a4.6 4.6 0 0 0-3.2-3.6"/></svg>Generell</span></label>
+        <button type="button" id="person" aria-expanded="false" aria-controls="klappe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 7.6a3.8 3.8 0 1 1-7.6 0 3.8 3.8 0 0 1 7.6 0zM5 20.4a7 7 0 0 1 14 0"/></svg><span id="wer">Eine Person</span></button>
       </div>
       <div class="klappe maske" id="klappe"><div>
         <div class="namen" id="namen"><p>Namen laden …</p></div>
@@ -250,8 +286,11 @@
     try { localStorage.setItem(schluessel, JSON.stringify(wert)); } catch { /* privater Modus: geht nur bis zum Neuladen */ }
   }
 
+  // Packt Ziffern in <b>, damit die Zahl im Stempel und unter dem Knopf groß wird.
+  const mitZahl = s => s.split(/(\d+)/).map((teil, i) => i % 2 ? Object.assign(document.createElement('b'), { textContent: teil }) : teil);
+
   function melde(inhalt, istFehler = false) {
-    $('meldung').textContent = inhalt;
+    $('meldung').replaceChildren(...istFehler ? [inhalt] : mitZahl(inhalt));
     $('meldung').className = istFehler ? 'fehler' : '';
   }
 
@@ -278,7 +317,7 @@
   function zeigeWahl() {
     const wahl = gewaehlt();
     const name = wahl && wahl !== 'Generell' ? wahl : '';
-    person.textContent = name || 'Eine Person';
+    $('wer').textContent = name || 'Eine Person';
     person.classList.toggle('gewaehlt', !!name);
     $('frage').textContent = name ? 'Was macht ' + name + ' an dem Abend?' : 'Was passiert an dem Abend?';
     if (wahl === 'Generell') klappe(false);
@@ -348,6 +387,22 @@
     if (e.target === text) { formular.dataset.stufe = 2; klappe(false); }
   });
 
+  // ---------- Feuerwerk ----------
+
+  // Jede Rakete: Mitte x, Mitte y und Größe in % von "wo", Start in ms. Räumt sich danach selbst weg.
+  const zuende = (wo, raketen) => raketen.map(([x, y, groesse, ab]) => {
+    const rakete = Object.assign(document.createElement('i'), { className: 'rakete' });
+    rakete.style.cssText = 'left:' + x + '%;top:' + y + '%;width:' + groesse + '%';
+    wo.append(rakete);
+    const flug = rakete.animate([
+      { opacity: 1, scale: .1, '--auf': '0%', easing: 'cubic-bezier(.1, .8, .3, 1)' },
+      { opacity: 1, scale: 1, '--auf': '0%', offset: .45, easing: 'ease-in' },
+      { opacity: 1, scale: 1.12, '--auf': '130%' },
+    ], { duration: 900, delay: ab });
+    flug.onfinish = flug.oncancel = () => rakete.remove();
+    return flug;
+  });
+
   // ---------- Zähler ----------
 
   const PRO_PERSON = 5; // Ziel: so viele Ideen pro Name im Sheet
@@ -355,7 +410,7 @@
 
   function zaehleRunter(neu) {
     fehlend = neu;
-    $('aufruf').textContent = neu > 1 ? 'Es fehlen noch\n' + neu + ' Ideen!' : neu === 1 ? 'Es fehlt noch\n1 Idee!' : 'Fehlen nur noch\ndeine Ideen!';
+    $('aufruf').replaceChildren(...mitZahl(neu > 1 ? 'Es fehlen noch\n' + neu + ' Ideen!' : neu === 1 ? 'Es fehlt noch\n1 Idee!' : 'Fehlen nur noch\ndeine Ideen!'));
   }
   const stand = () => fehlend > 1 ? 'Es fehlen noch ' + fehlend + ' Ideen.' : fehlend === 1 ? 'Es fehlt noch 1 Idee.' : 'Ziel geschafft, mehr geht trotzdem!';
 
@@ -378,12 +433,14 @@
     clearTimeout(fertigUhr);
     fertigUhr = setTimeout(() => { geradeFertig = false; zeigeKnopf(); }, 2500);
     if (fehlend !== null) zaehleRunter(fehlend - 1);
-    melde('Gespeichert, danke! ' + (fehlend === null ? 'Fällt dir noch etwas ein?' : stand()));
+    melde('Gespeichert, danke!\n' + (fehlend === null ? 'Fällt dir noch etwas ein?' : stand()));
     if (ruhig.matches) return;
     $('blatt').animate([{ scale: 1 }, { scale: 1.025 }, { scale: 1 }], { duration: 380, easing: 'ease-out' });
     senden.animate(
       [{ boxShadow: '0 0 0 0 rgb(201 52 74 / .6)' }, { boxShadow: '0 0 0 20px rgb(201 52 74 / 0)' }],
       { duration: 650, easing: 'ease-out' });
+    // Nicht, wenn schon die nächste Idee getippt wird: Die Raketen würden über den Text fliegen.
+    if (!text.value) zuende(senden, [[16, -10, 42, 0], [86, -60, 52, 150], [50, -150, 36, 300]]);
   }
 
   async function leereAusgang() {
@@ -458,7 +515,7 @@
   // ---------- Intro: erklärt beim ersten Öffnen in drei Szenen, worum es geht ----------
 
   // Zeitpunkte in ms. Mehr oder weniger Lesezeit am Anfang = SZENE2 ändern, der Rest rückt mit.
-  const SZENE2 = 4600, SZENE3 = SZENE2 + 3400, ENDE = SZENE3 + 1400;
+  const SZENE2 = 4600, SZENE3 = SZENE2 + 3400, ENDE = SZENE3 + 1900;
 
   // Feld auf der Karte (0 bis 24), Symbol, bei den ersten drei auch der Text aus Szene 1. Reihe 5 bleibt leer.
   const ZETTEL = [
@@ -557,10 +614,11 @@
     });
     spiele(mitte, [0, { opacity: 0, scale: 2.4 }], [SZENE2 + 3000, { opacity: 0, scale: 2.4 }, FEDER], [SZENE2 + 3300, { opacity: 1, scale: 1 }]);
 
-    // Schluss: Stempel fliegt rein, die Karte gibt beim Aufprall nach, der Knopf federt hoch
+    // Schluss: Stempel fliegt rein, die Karte gibt beim Aufprall nach, Feuerwerk geht hoch, der Knopf federt hoch
     const weg = { translate: B + 'px -90px', rotate: '22deg', scale: 1.25 };
     spiele($('aufruf'), [0, weg], [SZENE3 + 450, weg, FEDER], [SZENE3 + 1000, { translate: '0px 0px', rotate: '-4deg', scale: 1 }]);
     spiele(minikarte, [SZENE3 + 700, { scale: 1 }], [SZENE3 + 800, { scale: .97 }], [SZENE3 + 1050, { scale: 1 }]);
+    laufend.push(...zuende(minikarte, [[2, 22, 46, SZENE3 + 700], [99, 27, 56, SZENE3 + 800], [3, 90, 52, SZENE3 + 900], [98, 80, 42, SZENE3 + 1000]]));
     spiele($('los'), [0, { opacity: 0, translate: '0px 30px' }], [SZENE3 + 950, { opacity: 0, translate: '0px 30px' }, FEDER], [SZENE3 + 1350, { opacity: 1, translate: '0px 0px' }]);
   }
 
