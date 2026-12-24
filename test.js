@@ -54,4 +54,13 @@ assert.strictEqual(pruefe({ ueber: 'generell', neu: true }).ueber, 'Generell');
 for (const ueber of ['', 'X', '123', 'x'.repeat(21)]) assert.throws(() => pruefe({ ueber, neu: true }), /Der Name muss/);
 assert.throws(() => pruefe({ ueber: 'Erna', neu: true, code: 'falsch' }), /ungültig/);
 
+// Karten entstehen nach dem Einsendeschluss genau einmal. Probekarten von davor zählen nicht, ohne Datum passiert nichts.
+const { schluss } = einstellungen;
+const danach = new Date('2026-12-28T08:00:00Z');
+assert(!kartenFehlen({ schluss, erzeugt: '' }, vorher));
+assert(kartenFehlen({ schluss, erzeugt: '' }, danach));
+assert(kartenFehlen({ schluss, erzeugt: vorher }, danach));
+assert(!kartenFehlen({ schluss, erzeugt: new Date('2026-12-28T00:00:00Z') }, danach));
+assert(!kartenFehlen({ schluss: '', erzeugt: '' }, danach));
+
 console.log('Alles in Ordnung.');

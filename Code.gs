@@ -109,6 +109,11 @@ function istOffen(einstellungen, jetzt) {
   return !(s && typeof s.getTime === 'function') || jetzt.getTime() <= s.getTime();
 }
 
+/** Nach dem Einsendeschluss braucht es neue Karten. Die von davor waren nur zur Probe. */
+function kartenFehlen(einstellungen, jetzt) {
+  return !istOffen(einstellungen, jetzt) && !(einstellungen.erzeugt > einstellungen.schluss);
+}
+
 // ---------- Sheet ----------
 
 function tab(name) {
@@ -136,6 +141,7 @@ function leseEinstellungen() {
     gruppe: t.getRange('B1').getDisplayValue().trim(),
     druck: t.getRange('B2').getDisplayValue().trim(),
     schluss: t.getRange('B3').getValue(),
+    erzeugt: t.getRange('B6').getValue(), // trägt schreibeKarten() ein
   };
 }
 
@@ -143,6 +149,40 @@ function leseEinstellungen() {
 const alsText = s => "'" + s;
 
 const schluessel = buchstabe => buchstabe + Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+
+// ---------- Karten ----------
+
+function schreibeKarten() {
+  const karten = zieheKarten(leseIdeen(), leseNamen());
+  const kopf = ['Name', 'Schlüssel', 'Handy-Link'].concat(Array.from({ length: FELDER }, (_, i) => 'Feld ' + (i + 1)));
+  const inhalt = karten.map(k => {
+    const s = schluessel('k');
+    return [k.name, s, SEITE + 'karte.html#karte=' + s].concat(k.felder).map(alsText);
+  });
+  const ziel = tab('Karten');
+  ziel.clearContents();
+  ziel.getRange(1, 1, inhalt.length + 1, kopf.length).setValues([kopf].concat(inhalt));
+  tab('Einstellungen').getRange(6, 1, 1, 2).setValues([['Karten erzeugt am', new Date()]]).setNumberFormat('dd.mm.yyyy hh:mm');
+  return karten.length;
+}
+
+/**
+ * Erzeugt die Karten beim ersten Aufruf nach dem Einsendeschluss und sagt, ob welche entstanden sind.
+ * Bewusst ohne Zeit-Auslöser: Der bräuchte eine zusätzliche Google-Freigabe.
+ */
+function kartenNachSchluss(einstellungen) {
+  if (!kartenFehlen(einstellungen, new Date())) return false;
+  const sperre = LockService.getScriptLock();
+  sperre.waitLock(20000);
+  try {
+    const fehlen = kartenFehlen(leseEinstellungen(), new Date()); // Vielleicht war gerade jemand schneller.
+    if (fehlen) schreibeKarten();
+    SpreadsheetApp.flush();
+    return fehlen;
+  } finally {
+    sperre.releaseLock();
+  }
+}
 
 // ---------- Web-App ----------
 
@@ -166,8 +206,13 @@ function doGet(e) {
       if (zeile) return alsKarte(zeile);
     } else {
       const einstellungen = leseEinstellungen();
-      if (p.druck && p.druck === einstellungen.druck) return { karten: zeilen('Karten').filter(z => z[1]).map(alsKarte) };
+      if (p.druck && p.druck === einstellungen.druck) {
+        kartenNachSchluss(einstellungen);
+        return { karten: zeilen('Karten').filter(z => z[1]).map(alsKarte) };
+      }
       if (p.code && p.code === einstellungen.gruppe) {
+        // Klappt es nicht, erfahren das nicht die Gäste, sondern du: beim Öffnen des Sheets und beim Drucken.
+        try { kartenNachSchluss(einstellungen); } catch (e) { console.warn(e.message); }
         const { schluss } = einstellungen;
         return { namen: leseNamen(), offen: istOffen(einstellungen, new Date()), schluss, neueNamen: true, anzahl: leseIdeen().length };
       }
@@ -201,6 +246,13 @@ function onOpen() {
     .addItem('Karten erzeugen', 'kartenErzeugen')
     .addItem('Einrichten', 'einrichten')
     .addToUi();
+
+  const zeige = (titel, text) => SpreadsheetApp.getActive().toast(text, titel, -1);
+  try {
+    if (kartenNachSchluss(leseEinstellungen())) zeige('Die Karten sind da', 'Die Links für alle stehen im Tab "Karten".');
+  } catch (e) {
+    zeige('Noch keine Karten', e.message);
+  }
 }
 
 /** Legt fehlende Tabs an. Vorhandene bleiben unberührt, mehrfaches Ausführen schadet nicht. */
@@ -235,27 +287,24 @@ function einrichten() {
 
 function kartenErzeugen() {
   const ui = SpreadsheetApp.getUi();
-  const ziel = tab('Karten');
-  if (ziel.getLastRow() > 1) {
+  if (tab('Karten').getLastRow() > 1) {
     const antwort = ui.alert('Es gibt schon Karten. Neu erzeugen?',
       'Alle bisherigen Handy-Links und Ausdrucke gelten dann nicht mehr.', ui.ButtonSet.YES_NO);
     if (antwort !== ui.Button.YES) return;
   }
 
-  let karten;
+  let anzahl;
   try {
-    karten = zieheKarten(leseIdeen(), leseNamen());
+    anzahl = schreibeKarten();
   } catch (e) {
     ui.alert('Karten wurden nicht erzeugt', e.message, ui.ButtonSet.OK);
     return;
   }
 
-  const kopf = ['Name', 'Schlüssel', 'Handy-Link'].concat(Array.from({ length: FELDER }, (_, i) => 'Feld ' + (i + 1)));
-  const inhalt = karten.map(k => {
-    const s = schluessel('k');
-    return [k.name, s, SEITE + 'karte.html#karte=' + s].concat(k.felder).map(alsText);
-  });
-  ziel.clearContents();
-  ziel.getRange(1, 1, inhalt.length + 1, kopf.length).setValues([kopf].concat(inhalt));
-  ui.alert(karten.length + ' Karten erzeugt', 'Den Link zum Drucken findest du im Tab "Einstellungen".', ui.ButtonSet.OK);
+  if (leseEinstellungen().schluss > new Date()) {
+    ui.alert(anzahl + ' Probekarten erzeugt', 'Nach dem Einsendeschluss entstehen von selbst neue, dann gelten diese nicht mehr. ' +
+      'Sollen sie früher fertig sein, stell den Einsendeschluss vor.', ui.ButtonSet.OK);
+  } else {
+    ui.alert(anzahl + ' Karten erzeugt', 'Den Link zum Drucken findest du im Tab "Einstellungen".', ui.ButtonSet.OK);
+  }
 }
