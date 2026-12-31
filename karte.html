@@ -76,7 +76,7 @@
   /* Der Boden wird Reihe für Reihe grüner, wie der Himmel dahinter. */
   .feld { --boden: #101f3a; } .feld:nth-child(n+6) { --boden: #10253a; } .feld:nth-child(n+11) { --boden: #102b39; }
   .feld:nth-child(n+16) { --boden: #113138; } .feld:nth-child(n+21) { --boden: #113736; }
-  /* Vier Farben wandern schräg über die Karte: für die Zahl, den Stempel und den Schimmer dahinter. */
+  /* Vier Farben wandern schräg über die Karte: für den Stempel und den Schimmer dahinter. */
   .f0 { --akzent: var(--koralle); --hauch: rgba(255, 138, 143, .15); --schein: rgba(255, 138, 143, .2); }
   .f1 { --akzent: var(--gold); --hauch: rgba(232, 177, 69, .15); --schein: rgba(232, 177, 69, .2); }
   .f2 { --akzent: var(--tuerkis); --hauch: rgba(98, 217, 199, .13); --schein: rgba(98, 217, 199, .18); }
@@ -91,12 +91,11 @@
   .lot { position: absolute; visibility: hidden; width: 0; height: var(--zeile); pointer-events: none; }
   .mass { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; font: 500 100px/1 var(--schrift); text-rendering: optimizeLegibility; white-space: pre; }
   .mass span { position: absolute; top: 0; left: 0; }
-  .nr { font: 700 max(8.5px, calc(var(--e) * 10))/1.2 var(--zier); letter-spacing: .14em; margin-right: -.14em; color: var(--akzent); }
   .text { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; }
   .text > span { position: relative; min-width: 0; max-width: 100%; }
   .frei .text > span { font-weight: 700; font-style: italic; }
   .siegel {
-    --rund: min(calc(var(--e) * 68), calc(var(--zeile) - var(--e) * 27));
+    --rund: min(calc(var(--e) * 68), calc(var(--zeile) - var(--e) * 16));
     display: none; position: absolute; top: 50%; left: 50%; margin: calc(var(--rund) / -2) 0 0 calc(var(--rund) / -2);
     width: var(--rund); height: var(--rund); fill: var(--akzent); pointer-events: none;
   }
@@ -114,7 +113,6 @@
   @keyframes stempel { from { transform: scale(1.35); } }
   /* Bingo: Die ganze Linie wird zu Gold, gestempelt in Rot. */
   .feld.gewinn { --akzent: #b3301e; --schein: rgba(179, 48, 30, .16); background: linear-gradient(#fff3cd, #f6c96a); color: var(--tinte); }
-  .feld.gewinn .nr { color: #8f2416; }
   .feld.gewinn .text > span { text-shadow: 0 0 2px #fdeec4, 0 0 4px #fdeec4, 0 0 6px #fdeec4; }
   .feld.gewinn .siegel { opacity: .82; }
   .feld:focus-visible { outline: 2px solid var(--papier); outline-offset: -3px; }
@@ -164,12 +162,10 @@
     .feld, .feld[aria-pressed="true"], .frei, .feld.gewinn { border: .4pt solid var(--linie); background: none; color: var(--tinte); }
     .feld .text, .feld .text > span { background: none; text-shadow: none; }
     .feld.gewinn { --akzent: var(--koralle); }
-    .feld.gewinn .nr { color: var(--akzent); }
     .feld { --gross: 18pt; }
     .schirm { display: none; }
     .papier { display: block; }
     .lose { font-size: 11pt; }
-    .nr { font-size: 9pt; }
     .siegel { --rund: 23mm; animation: none; }
   }
 </style>
@@ -198,12 +194,11 @@
 <svg class="zacken unten" viewBox="7.5 7.5 375 4.4" preserveAspectRatio="none" aria-hidden="true"><use href="#zacken"/></svg>
 <svg class="staub" aria-hidden="true"><rect width="100%" height="100%" fill="url(#staub)"/></svg>
 </template>
-<template id="feld"><span class="nr" aria-hidden="true"></span><span class="text"><svg class="siegel" viewBox="0 0 72 72" aria-hidden="true"><use href="#siegel"/></svg><span></span></span></template>
+<template id="feld"><span class="text"><svg class="siegel" viewBox="0 0 72 72" aria-hidden="true"><use href="#siegel"/></svg><span></span></span></template>
 
 <script src="config.js"></script>
 <script>
   const MITTE = 12;
-  const ZAHLEN = 'I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI XXII XXIII XXIV'.split(' ');
   const parameter = new URLSearchParams(location.hash.slice(1));
   const meldung = document.getElementById('meldung');
   const vorlage = id => document.getElementById(id).content.cloneNode(true);
@@ -234,12 +229,13 @@
   // deutlich kleiner werden müsste.
   const LEITER = [15.5, 15, 14.5, 14, 13.5, 13, 12.5, 12.1, 11.7, 11.3, 11, 10.7, 10.4]; // Schriftgrößen von groß nach klein, in Karten-Einheiten
   const KLEINSTE = 10.5; // Pixel. Kleiner wird die Schrift nicht, dann wächst lieber die Reihe.
-  const PAPIER = { leiter: [18, 17.2, 16.4, 15.6, 14.9, 14.2, 13.5, 12.9, 12.3, 11.7, 11.2, 11], breite: 85.4, hoehe: 68.4, luft: 3 }; // gedrucktes Feld, in Punkt
+  const PAPIER = { leiter: [18, 17.2, 16.4, 15.6, 14.9, 14.2, 13.5, 12.9, 12.3, 11.7, 11.2, 11], breite: 85.4, hoehe: 79.2, luft: 3 }; // gedrucktes Feld, in Punkt
   const DURCHSCHUSS = 1.12; // Zeilenhöhe, wie im Stylesheet
   const STRAFE = { weich: .6, strich: .1, raum: 0, ende: 0 }; // was ein Zeilenende an dieser Stelle kostet
   // Abwägen zwischen den Fassungen: So viel zählt große Schrift, die das Feld bis zum Rand füllt,
   // so viel ungleich lange Zeilen, und auf diesen Anteil fällt eine Fassung mit Trennung.
   const VOLL = .4, FLATTERN = .3, TRENNUNG = .7;
+  const ZEILE = .015; // Jede weitere Zeile kostet ein wenig: Bei Gleichstand gewinnt die Fassung mit weniger Zeilen.
   const BILD = /^[\p{Extended_Pictographic}\uFE0F\u200D]+$/u;
   const aufgaben = new WeakMap(); // Textfeld → Aufgabe
   const breiten = new Map(); // Textstück → Breite bei Schriftgröße 1
@@ -348,6 +344,7 @@
           const note = gross
             * (1 - VOLL * Math.min(1, Math.max(0, (voll - .68) / .32)) * (.25 + .75 * rang))
             * (1 - FLATTERN * flattern)
+            * (1 - ZEILE * (u.zeilen.length - 1))
             * (u.trennungen ? TRENNUNG * .92 ** (u.trennungen - 1) : 1);
           if (!beste || note > beste.note) beste = { gross, zeilen: u.zeilen, note };
         }
@@ -395,7 +392,7 @@
     const feld = karte.querySelector('.feld'), kasten = feld.querySelector('.text');
     const e = karte.getBoundingClientRect().width / 390;
     const breite = kasten.getBoundingClientRect().width;
-    // Die Reihe ist mindestens so hoch wie das Lot. Davon gehen der Rand des Feldes und die Zahl ab.
+    // Die Reihe ist mindestens so hoch wie das Lot. Davon geht der Rand des Feldes ab.
     const hoehe = karte.querySelector('.lot').getBoundingClientRect().height
       - feld.getBoundingClientRect().height + kasten.getBoundingClientRect().height;
     const platz = [e, breite, hoehe].map(m => m.toFixed(2)).join(' ');
@@ -428,7 +425,6 @@
       const farbe = i === MITTE ? 1 : (Math.floor(i / 5) + i % 5) % 4;
       feld.className = 'feld f' + farbe + (i === MITTE ? ' frei' : '');
       feld.append(vorlage('feld'));
-      feld.querySelector('.nr').textContent = i === MITTE ? '* * *' : ZAHLEN[i < MITTE ? i : i - 1];
       // Die Mitte steht gleich da. Die Aufgaben setzt der Textsatz, sobald die Karte auf der Seite ist.
       if (i === MITTE) feld.querySelector('.text > span').textContent = text;
       else aufgaben.set(feld.querySelector('.text > span'), String(text));
