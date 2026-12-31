@@ -134,7 +134,13 @@
         try {
           const daten = await hole({ karte: schluessel });
           merke('karte:' + schluessel, daten);
-          if (JSON.stringify(daten) !== JSON.stringify(gemerkt)) zeigeSpielkarte(schluessel, daten);
+          if (JSON.stringify(daten) !== JSON.stringify(gemerkt)) {
+            // Ein Haken gehört zum Text: Steht im Feld jetzt etwas anderes, fällt er weg.
+            const text = (karte, i) => karte.felder[i < MITTE ? i : i - 1];
+            const ablage = 'marken:' + schluessel;
+            if (gemerkt) merke(ablage, (lies(ablage) || []).filter(i => text(daten, i) === text(gemerkt, i)));
+            zeigeSpielkarte(schluessel, daten);
+          }
         } catch (fehler) {
           if (!gemerkt) throw fehler; // Ohne Netz reicht die gemerkte Karte.
         }
