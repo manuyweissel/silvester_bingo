@@ -69,7 +69,7 @@
     position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; margin: 0;
     padding: calc(var(--e) * 5) calc(var(--e) * 4); border: 0; border-radius: 0; -webkit-appearance: none; appearance: none;
     background: var(--boden); color: var(--papier); text-align: center; font: 500 var(--gross)/1.12 var(--schrift);
-    -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; cursor: pointer; touch-action: manipulation;
+    -webkit-hyphens: manual; hyphens: manual; overflow-wrap: anywhere; text-rendering: optimizeLegibility; cursor: pointer; touch-action: manipulation;
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
   }
   div.feld { cursor: default; }
@@ -81,9 +81,16 @@
   .f1 { --akzent: var(--gold); --hauch: rgba(232, 177, 69, .15); --schein: rgba(232, 177, 69, .2); }
   .f2 { --akzent: var(--tuerkis); --hauch: rgba(98, 217, 199, .13); --schein: rgba(98, 217, 199, .18); }
   .f3 { --akzent: var(--flieder); --hauch: rgba(185, 166, 255, .15); --schein: rgba(185, 166, 255, .2); }
-  /* Je länger der Text, desto kleiner die Schrift. Unter 10,5 Pixel geht sie nie, dann wächst lieber die Reihe. */
-  .g0 { --gross: max(11px, calc(var(--e) * 15.5)); } .g1 { --gross: max(11px, calc(var(--e) * 14)); } .g2 { --gross: max(10.5px, calc(var(--e) * 12.6)); }
-  .g3 { --gross: max(10.5px, calc(var(--e) * 11.6)); } .g4 { --gross: max(10.5px, calc(var(--e) * 10.8)); }
+  /* Schriftgröße und Zeilen jeder Aufgabe legt das Skript fest (Textsatz): einmal für den Bildschirm, einmal fürs Papier. */
+  .feld { --gross: max(11px, calc(var(--e) * 15.5)); }
+  .schirm, .z { display: block; }
+  .z { white-space: nowrap; }
+  .papier { display: none; }
+  .lose { font-size: max(10.5px, calc(var(--e) * 10.8)); }
+  /* Das Lot ist so hoch wie eine Reihe mindestens. Im Maßkasten misst das Skript die Wörter. */
+  .lot { position: absolute; visibility: hidden; width: 0; height: var(--zeile); pointer-events: none; }
+  .mass { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; font: 500 100px/1 var(--schrift); text-rendering: optimizeLegibility; white-space: pre; }
+  .mass span { position: absolute; top: 0; left: 0; }
   .nr { font: 700 max(8.5px, calc(var(--e) * 10))/1.2 var(--zier); letter-spacing: .14em; margin-right: -.14em; color: var(--akzent); }
   .text { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; }
   .text > span { position: relative; min-width: 0; max-width: 100%; }
@@ -158,7 +165,10 @@
     .feld .text, .feld .text > span { background: none; text-shadow: none; }
     .feld.gewinn { --akzent: var(--koralle); }
     .feld.gewinn .nr { color: var(--akzent); }
-    .g0 { --gross: 18pt; } .g1 { --gross: 15.5pt; } .g2 { --gross: 13.5pt; } .g3 { --gross: 12pt; } .g4 { --gross: 11pt; }
+    .feld { --gross: 18pt; }
+    .schirm { display: none; }
+    .papier { display: block; }
+    .lose { font-size: 11pt; }
     .nr { font-size: 9pt; }
     .siegel { --rund: 23mm; animation: none; }
   }
@@ -194,7 +204,6 @@
 <script>
   const MITTE = 12;
   const ZAHLEN = 'I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI XXII XXIII XXIV'.split(' ');
-  const STUFEN = [15, 26, 40, 56]; // Zeichen: ab hier wird die Schrift im Feld eine Stufe kleiner.
   const parameter = new URLSearchParams(location.hash.slice(1));
   const meldung = document.getElementById('meldung');
   const vorlage = id => document.getElementById(id).content.cloneNode(true);
@@ -219,6 +228,193 @@
     try { localStorage.setItem(schluessel, JSON.stringify(wert)); } catch { /* privater Modus: geht nur bis zum Neuladen */ }
   }
 
+  // ---- Textsatz ----
+  // Die Seite bricht jede Aufgabe selbst um, damit sie auf jedem Handy gleich aussieht. Der Browser trennt nie von
+  // selbst. Getrennt wird nur an den Trennstellen, die im Text stehen (U+00AD), und nur, wenn die Schrift sonst
+  // deutlich kleiner werden müsste.
+  const LEITER = [15.5, 15, 14.5, 14, 13.5, 13, 12.5, 12.1, 11.7, 11.3, 11, 10.7, 10.4]; // Schriftgrößen von groß nach klein, in Karten-Einheiten
+  const KLEINSTE = 10.5; // Pixel. Kleiner wird die Schrift nicht, dann wächst lieber die Reihe.
+  const PAPIER = { leiter: [18, 17.2, 16.4, 15.6, 14.9, 14.2, 13.5, 12.9, 12.3, 11.7, 11.2, 11], breite: 85.4, hoehe: 68.4, luft: 3 }; // gedrucktes Feld, in Punkt
+  const DURCHSCHUSS = 1.12; // Zeilenhöhe, wie im Stylesheet
+  const STRAFE = { weich: .6, strich: .1, raum: 0, ende: 0 }; // was ein Zeilenende an dieser Stelle kostet
+  // Abwägen zwischen den Fassungen: So viel zählt große Schrift, die das Feld bis zum Rand füllt,
+  // so viel ungleich lange Zeilen, und auf diesen Anteil fällt eine Fassung mit Trennung.
+  const VOLL = .4, FLATTERN = .3, TRENNUNG = .7;
+  const BILD = /^[\p{Extended_Pictographic}\uFE0F\u200D]+$/u;
+  const aufgaben = new WeakMap(); // Textfeld → Aufgabe
+  const breiten = new Map(); // Textstück → Breite bei Schriftgröße 1
+  const zerlegt = new Map(); // Aufgabe → Stücke
+  let zuletzt = ''; // der Platz, für den zuletzt gesetzt wurde
+
+  // Zerlegt eine Aufgabe in Stücke. „nach“ sagt, was auf ein Stück folgt: raum, weich (Trennstelle), strich oder ende.
+  function zerlege(text) {
+    if (zerlegt.has(text)) return zerlegt.get(text);
+    const woerter = [];
+    // „z. B.“ bleibt zusammen, ein Bild bleibt beim Wort davor.
+    text.replace(/(^|[^\p{L}])(\p{L}\.) (?=\p{L}\.)/gu, '$1$2\u00A0').split(/[ \t\n]+/).filter(Boolean).forEach(wort => {
+      if (BILD.test(wort) && woerter.length) woerter[woerter.length - 1] += '\u00A0' + wort;
+      else woerter.push(wort);
+    });
+    const stuecke = [];
+    woerter.forEach((wort, w) => {
+      const teile = wort.split('\u00AD').filter(Boolean);
+      const buchstaben = s => s.replace(/[^\p{L}]/gu, '').length;
+      teile.forEach((teil, t) => {
+        // Auch hinter einem Bindestrich mitten im Wort darf die Zeile enden.
+        const glieder = teil.replace(/(\p{L}-)(?=\p{L})/gu, '$1\n').split('\n');
+        glieder.forEach((glied, g) => stuecke.push({
+          t: glied,
+          nach: g < glieder.length - 1 ? 'strich' : t < teile.length - 1 ? 'weich' : w < woerter.length - 1 ? 'raum' : 'ende',
+        }));
+        // Eine Trennstelle ist unschön, wenn davor oder danach nur ein Stummel bleibt („ge-sprochen“, „Geschich-ten“).
+        if (t < teile.length - 1) stuecke[stuecke.length - 1].stummel = buchstaben(teile.slice(0, t + 1).join('')) <= 3
+          || buchstaben(teile.slice(t + 1).join('')) <= 3 || (t > 0 && buchstaben(teil) <= 2);
+      });
+    });
+    if (stuecke.length) stuecke[stuecke.length - 1].nach = 'ende';
+    zerlegt.set(text, stuecke);
+    return stuecke;
+  }
+
+  // Misst Textstücke in der Schrift der Felder, alle auf einmal.
+  function miss(stuecke) {
+    const neu = [...new Set(stuecke)].filter(s => !breiten.has(s));
+    if (!neu.length) return;
+    const kasten = document.createElement('div');
+    kasten.className = 'mass';
+    neu.forEach(s => kasten.append(Object.assign(document.createElement('span'), { textContent: s })));
+    document.body.append(kasten);
+    const gemessen = [...kasten.children].map(el => el.getBoundingClientRect().width / 100);
+    kasten.remove();
+    neu.forEach((s, i) => breiten.set(s, gemessen[i]));
+  }
+
+  // Verteilt die Stücke auf Zeilen, die in die Breite passen und möglichst gleich lang sind.
+  // Gibt für jede mögliche Zeilenzahl (bis hoechstens) die beste Aufteilung zurück, die kürzeste zuerst.
+  // trennen: 0 = nie, 1 = an guten Trennstellen, 2 = zur Not auch dort, wo ein Stummel bleibt.
+  function umbrich(stuecke, gross, breite, hoechstens, trennen) {
+    const n = stuecke.length;
+    const b = s => breiten.get(s) * gross;
+    const raum = b('\u00A0');
+    // kosten[z][j]: das Beste für die ersten j Stücke in z Zeilen. von[z][j]: wo die letzte dieser Zeilen beginnt.
+    const kosten = [[0]], von = [[0]], weit = [[0]];
+    const moeglich = [];
+    for (let z = 1; z <= Math.min(hoechstens, n); z++) {
+      kosten[z] = [];
+      von[z] = [];
+      weit[z] = [];
+      for (let j = z; j <= n; j++) {
+        const ende = stuecke[j - 1].nach;
+        if (ende === 'weich' && trennen < (stuecke[j - 1].stummel ? 2 : 1)) continue;
+        let weite = ende === 'weich' ? b(stuecke[j - 1].t + '-') - b(stuecke[j - 1].t) : 0;
+        for (let i = j - 1; i >= z - 1; i--) {
+          weite += b(stuecke[i].t) + (i < j - 1 && stuecke[i].nach === 'raum' ? raum : 0);
+          if (weite > breite) break;
+          if (kosten[z - 1][i] === undefined) continue;
+          const k = kosten[z - 1][i] + (1 - weite / breite) ** 2 + STRAFE[ende] * (stuecke[j - 1].stummel ? 2 : 1);
+          if (!(k >= kosten[z][j])) { kosten[z][j] = k; von[z][j] = i; weit[z][j] = weite; }
+        }
+      }
+      if (kosten[z][n] === undefined) continue;
+      const zeilen = [];
+      let trennungen = 0;
+      for (let y = z, j = n; y > 0; j = von[y][j], y--) {
+        const i = von[y][j], ende = stuecke[j - 1].nach;
+        if (ende === 'weich') trennungen += stuecke[j - 1].stummel ? 2 : 1;
+        const t = stuecke.slice(i, j).map((s, k) => s.t + (k < j - i - 1 && s.nach === 'raum' ? ' ' : '')).join('');
+        zeilen.unshift({ t: t + (ende === 'weich' ? '-' : ''), raum: ende === 'raum', weite: weit[y][j] });
+      }
+      moeglich.push({ zeilen, trennungen });
+    }
+    return moeglich;
+  }
+
+  // Sucht für eine Aufgabe die schönste Fassung: Schriftgröße aus der Leiter und Zeilen dazu.
+  // Größer ist besser. Abzüge gibt es, wenn große Schrift das Feld bis zum Rand füllt (dann lieber eine Zeile
+  // weniger und etwas kleiner), wenn die Zeilen sehr ungleich lang sind und für jede Trennung.
+  function satz(text, leiter, breite, hoehe, luft) {
+    const stuecke = zerlege(text);
+    if (!stuecke.length) return null;
+    const kleinste = leiter[leiter.length - 1], spanne = leiter[0] - kleinste || 1;
+    let beste = null;
+    for (const gross of leiter) {
+      const hoechstens = Math.floor((hoehe - (gross > kleinste ? luft : 0) + .5) / (gross * DURCHSCHUSS));
+      const rang = (gross - kleinste) / spanne; // 0 = kleinste Schrift der Leiter, 1 = größte
+      for (const trennen of [0, 1]) {
+        for (const u of umbrich(stuecke, gross, breite, hoechstens, trennen)) {
+          const voll = u.zeilen.length * gross * DURCHSCHUSS / hoehe;
+          const laengste = Math.max(...u.zeilen.map(z => z.weite));
+          const flattern = u.zeilen.reduce((s, z) => s + (1 - z.weite / laengste) ** 2, 0) / u.zeilen.length;
+          const note = gross
+            * (1 - VOLL * Math.min(1, Math.max(0, (voll - .68) / .32)) * (.25 + .75 * rang))
+            * (1 - FLATTERN * flattern)
+            * (u.trennungen ? TRENNUNG * .92 ** (u.trennungen - 1) : 1);
+          if (!beste || note > beste.note) beste = { gross, zeilen: u.zeilen, note };
+        }
+      }
+    }
+    if (beste) return beste;
+    // Zu lang für das Feld oder ein Wort zu breit: so wenige Zeilen wie möglich, die Reihe wächst mit.
+    // Erst in der kleinsten Schrift, dann lieber eine Spur kleiner als eine Trennung mit Stummel, zuletzt beides.
+    const eng = (gross, stufen) => {
+      let u = null;
+      for (const trennen of stufen) {
+        const v = umbrich(stuecke, gross, breite, stuecke.length, trennen)[0];
+        if (v && (!u || v.zeilen.length < u.zeilen.length)) u = v;
+      }
+      return u ? { gross, zeilen: u.zeilen } : null;
+    };
+    for (const [anteil, stufen] of [[1, [0, 1]], [.97, [0, 1]], [.94, [0, 1]], [.9, [0, 1]], [1, [0, 1, 2]], [.9, [0, 1, 2]], [.8, [0, 1, 2]], [.7, [0, 1, 2]]]) {
+      const s = eng(kleinste * anteil, stufen);
+      if (s) return s;
+    }
+    return null;
+  }
+
+  // Baut eine gesetzte Aufgabe: jede Zeile für sich. Passt sie gar nicht, bricht der Browser um.
+  function zeilensatz(klasse, text, s, einheit) {
+    const el = document.createElement('span');
+    el.className = klasse;
+    if (!s) {
+      el.className += ' lose';
+      el.textContent = text;
+      return el;
+    }
+    el.style.fontSize = s.gross.toFixed(2) + einheit;
+    s.zeilen.forEach(z => {
+      el.append(Object.assign(document.createElement('span'), { className: 'z', textContent: z.t }));
+      if (z.raum) el.append(' ');
+    });
+    return el;
+  }
+
+  // Setzt die Aufgaben aller Karten auf der Seite: einmal für den Bildschirm, einmal fürs Papier.
+  function setzeAlle(sicher) {
+    const karte = document.querySelector('.karte');
+    if (!karte) return;
+    const feld = karte.querySelector('.feld'), kasten = feld.querySelector('.text');
+    const e = karte.getBoundingClientRect().width / 390;
+    const breite = kasten.getBoundingClientRect().width;
+    // Die Reihe ist mindestens so hoch wie das Lot. Davon gehen der Rand des Feldes und die Zahl ab.
+    const hoehe = karte.querySelector('.lot').getBoundingClientRect().height
+      - feld.getBoundingClientRect().height + kasten.getBoundingClientRect().height;
+    const platz = [e, breite, hoehe].map(m => m.toFixed(2)).join(' ');
+    if (platz === zuletzt && !sicher) return;
+    zuletzt = platz;
+    const leiter = [...new Set(LEITER.map(g => Math.max(KLEINSTE, g * e)))];
+    const felder = [...document.querySelectorAll('.feld:not(.frei) .text > span')].filter(f => aufgaben.has(f));
+    miss(['\u00A0', ...felder.flatMap(f => zerlege(aufgaben.get(f)).flatMap(s => s.nach === 'weich' ? [s.t, s.t + '-'] : [s.t]))]);
+    felder.forEach(f => {
+      const text = aufgaben.get(f);
+      f.replaceChildren(
+        zeilensatz('schirm', text, satz(text, leiter, breite - .3, hoehe, e * 2), 'px'),
+        zeilensatz('papier', text, satz(text, PAPIER.leiter, PAPIER.breite, PAPIER.hoehe, PAPIER.luft), 'pt'));
+    });
+    // Nachmessen: Ragt doch eine Zeile über den Rand, wird dieses Feld ein wenig kleiner.
+    felder.map(f => [f.firstChild, f.clientWidth / f.scrollWidth]).filter(([s, anteil]) => anteil < 1 && s.style.fontSize)
+      .forEach(([s, anteil]) => { s.style.fontSize = (parseFloat(s.style.fontSize) * anteil * .98).toFixed(2) + 'px'; });
+  }
+
   function baueKarte({ name, felder }, beimTippen) {
     const karte = document.createElement('section');
     karte.className = 'karte';
@@ -230,16 +426,19 @@
       const spielbar = beimTippen && i !== MITTE;
       const feld = document.createElement(spielbar ? 'button' : 'div');
       const farbe = i === MITTE ? 1 : (Math.floor(i / 5) + i % 5) % 4;
-      const laenge = text.replace(/\u00AD/g, '').length; // Trennstellen zählen nicht mit.
-      feld.className = 'feld f' + farbe + ' g' + STUFEN.filter(s => laenge > s).length + (i === MITTE ? ' frei' : '');
+      feld.className = 'feld f' + farbe + (i === MITTE ? ' frei' : '');
       feld.append(vorlage('feld'));
       feld.querySelector('.nr').textContent = i === MITTE ? '* * *' : ZAHLEN[i < MITTE ? i : i - 1];
-      feld.querySelector('.text > span').textContent = text;
+      // Die Mitte steht gleich da. Die Aufgaben setzt der Textsatz, sobald die Karte auf der Seite ist.
+      if (i === MITTE) feld.querySelector('.text > span').textContent = text;
+      else aufgaben.set(feld.querySelector('.text > span'), String(text));
+      if (spielbar) feld.setAttribute('aria-label', String(text).replace(/\u00AD/g, ''));
       // Jeder Stempel sitzt ein wenig anders gedreht.
       feld.querySelector('use').setAttribute('transform', 'rotate(' + (i * 37 % 23 - 11) + ' 36 36)');
       if (spielbar) feld.addEventListener('click', () => beimTippen(i));
       gitter.append(feld);
     });
+    gitter.append(Object.assign(document.createElement('i'), { className: 'lot' }));
     if (!beimTippen) karte.querySelector('.band').textContent = 'Silvester 2026';
     return karte;
   }
@@ -284,6 +483,7 @@
 
     karte.querySelector('.band').append(meldung); // Die Meldung steht ab jetzt im Band unter der Karte.
     document.getElementById('karten').replaceChildren(karte);
+    setzeAlle(true);
     aktualisiere();
   }
 
@@ -321,6 +521,7 @@
       } else if (druck) {
         const { karten } = await hole({ druck });
         document.getElementById('karten').replaceChildren(...karten.map(k => baueKarte(k)));
+        setzeAlle(true);
         melde(karten.length ? karten.length + ' Karten. Drucken mit Strg+P.' : 'Es gibt noch keine Karten.');
       } else {
         melde('Hier fehlt der Schlüssel. Bitte öffne deinen persönlichen Link.');
@@ -331,6 +532,13 @@
   })();
 
   addEventListener('hashchange', () => location.reload());
+
+  // Neu setzen, wenn sich der Platz ändert (Handy gedreht) oder die Schrift fertig geladen ist.
+  let bild = 0;
+  addEventListener('resize', () => { cancelAnimationFrame(bild); bild = requestAnimationFrame(() => setzeAlle()); });
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load('500 16px "Crimson Pro"').then(() => { breiten.clear(); setzeAlle(true); }, () => {});
+  }
 </script>
 </body>
 </html>
