@@ -114,6 +114,21 @@
   .feld.gewinn:focus-visible { outline-color: var(--tinte); }
   button.feld:active { filter: brightness(1.18); }
 
+  /* Erst mit einem Bingo zu sehen: ein goldener Zettel unter dem Gitter, in den Farben der Bingo-Reihe. */
+  .shots {
+    position: relative; margin: calc(var(--e) * 9) calc(var(--e) * 6.5) 0; padding: calc(var(--e) * 9) calc(var(--e) * 12);
+    text-align: center; font: italic 600 calc(var(--e) * 17)/1.15 var(--schrift); color: var(--tinte);
+    background: linear-gradient(#fff3cd, #f6c96a);
+  }
+  .shots[hidden] { display: none; }
+  .shots::before {
+    content: ""; position: absolute; top: calc(var(--e) * 3); right: calc(var(--e) * 3); bottom: calc(var(--e) * 3); left: calc(var(--e) * 3);
+    border: max(.6px, calc(var(--e) * .7)) solid rgba(179, 48, 30, .55); pointer-events: none;
+  }
+  .shots b { font-weight: 800; color: #8f2416; }
+  .shots.neu { animation: zettel .45s cubic-bezier(.2, 1.3, .4, 1); }
+  @keyframes zettel { from { transform: scale(.92); opacity: 0; } }
+
   .fuss { position: relative; }
   /* Liegt genau auf dem gezeichneten Band. */
   .band {
@@ -124,7 +139,7 @@
   .band #meldung.bingo { font: italic 700 calc(var(--e) * 24)/1 var(--zier); letter-spacing: .04em; color: var(--gold); }
 
   @media (min-width: 600px) { body { padding: 24px 0; } }
-  @media (prefers-reduced-motion: reduce) { .siegel { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .siegel, .shots { animation: none !important; } }
 
   /* Auf Papier: dieselbe Karte in Tinte auf Weiß, eine pro Seite. */
   @page { size: A4 portrait; margin: 12mm; }
@@ -135,7 +150,7 @@
     }
     html, body { background: none; }
     body { padding: 0; }
-    #meldung, .staub, .fuss { display: none; }
+    #meldung, .staub, .fuss, .shots { display: none; }
     .karte { padding-bottom: calc(var(--e) * 16); background: none; break-inside: avoid; }
     .karte + .karte { margin-top: 0; break-before: page; }
     .gitter { --zeile: 33mm; gap: 0; padding: 0; border: .75pt solid var(--linie); background: none; }
@@ -168,6 +183,7 @@
 <svg class="bild" viewBox="7.5 7.5 375 113.5" aria-hidden="true"><use href="#kopf"/></svg>
 <h1><span class="jahr alt" aria-hidden="true">MMXXVI</span><span class="wort">Bingo</span><span class="jahr neu" aria-hidden="true">MMXXVII</span> <span class="wem"></span></h1>
 <div class="gitter"></div>
+<p class="shots" hidden>Du darfst jetzt <b>3 Shots</b> verteilen!</p>
 <div class="fuss"><svg class="bild" viewBox="7.5 758 375 78.5" aria-hidden="true"><use href="#fuss"/></svg><div class="band"></div></div>
 <svg class="zacken unten" viewBox="7.5 7.5 375 4.4" preserveAspectRatio="none" aria-hidden="true"><use href="#zacken"/></svg>
 <svg class="staub" aria-hidden="true"><rect width="100%" height="100%" fill="url(#staub)"/></svg>
@@ -234,11 +250,24 @@
     const karte = baueKarte(daten, i => {
       marken.has(i) ? marken.delete(i) : marken.add(i);
       merke(ablage, [...marken]);
-      aktualisiere();
+      aktualisiere(true);
     });
     const felder = karte.querySelectorAll('.feld');
+    const shots = karte.querySelector('.shots');
+    let zuvor = 0; // So viele Bingos gab es beim letzten Mal. Nur ein neues wird gefeiert.
 
-    function aktualisiere() {
+    // Der Zettel fährt ins Bild, falls er unter dem Bildschirmrand liegt.
+    function feiere() {
+      shots.classList.remove('neu');
+      void shots.offsetWidth; // startet die Bewegung neu
+      shots.classList.add('neu');
+      const unten = shots.getBoundingClientRect().bottom - innerHeight + 14;
+      if (unten <= 0) return;
+      const sanft = 'scrollBehavior' in document.documentElement.style && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      sanft ? scrollBy({ top: unten, behavior: 'smooth' }) : scrollBy(0, unten);
+    }
+
+    function aktualisiere(getippt) {
       const linien = LINIEN.filter(l => l.every(i => i === MITTE || marken.has(i)));
       const gold = new Set(linien.flat());
       felder.forEach((f, i) => {
@@ -246,6 +275,9 @@
         f.classList.toggle('gewinn', gold.has(i));
       });
       const bingos = linien.length;
+      shots.hidden = !bingos;
+      if (getippt && bingos > zuvor) feiere();
+      zuvor = bingos;
       if (bingos) melde(bingos === 1 ? 'Bingo!' : bingos + '× Bingo!', 'bingo');
       else melde('Tippe an, was passiert ist.');
     }
